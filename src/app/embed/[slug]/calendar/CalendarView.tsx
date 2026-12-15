@@ -66,7 +66,7 @@ export default function CalendarView({
   showFlyerGallery?: boolean;
   emptyStateMessage?: string | null;
 }) {
-  const view = defaultView;
+  const [view, setView] = useState<ViewMode>(defaultView);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -148,6 +148,36 @@ export default function CalendarView({
             + Submit an Event
           </a>
         )}
+        <div
+          role="group"
+          aria-label="Calendar view"
+          className={`ml-auto inline-flex overflow-hidden rounded-md border text-sm ${darkMode ? "border-gray-700" : "border-gray-200"}`}
+        >
+          {([
+            { value: "list", label: "List" },
+            { value: "grid", label: "Month" },
+          ] as const).map((opt) => {
+            const active = view === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setView(opt.value)}
+                className={`px-3 py-1.5 font-medium transition-colors ${
+                  active
+                    ? "text-white"
+                    : darkMode
+                      ? "bg-gray-800 text-gray-300 hover:bg-gray-700"
+                      : "bg-white text-gray-600 hover:bg-gray-50"
+                }`}
+                style={active ? { backgroundColor: accent } : undefined}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {view === "list" && (search || categoryFilter !== "all") ? (
