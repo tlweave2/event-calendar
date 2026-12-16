@@ -1,4 +1,4 @@
-import { parseICS, expandEvents } from "@/lib/ics-parser";
+import { parseICS, expandEvents, parseCalendarTimeZone } from "@/lib/ics-parser";
 import type { EventWithCategory } from "@/lib/prisma-tenant";
 import { safeFetch } from "@/lib/safe-fetch";
 
@@ -13,13 +13,9 @@ export function isGoogleEventId(id: string): boolean {
 
 export type GoogleEvent = EventWithCategory & { source: "google" };
 
-export async function getGoogleCalendarEvents(
-  tenantId: string,
-  icsUrl: string | null | undefined,
-): Promise<GoogleEvent[]> {
-  if (!icsUrl) return [];
-
-  let raw: string;
+// Fetches the feed text. Responses are cached by Next's data cache, so the
+// events and the time zone lookups share one request.
+async function fetchFeed(tenantId: string, icsUrl: string): Promise<string | null> {
   try {
     const res = await safeFetch(icsUrl, {
       next: { revalidate: REVALIDATE_SECONDS, tags: [`gcal-${tenantId}`] },
@@ -27,13 +23,33 @@ export async function getGoogleCalendarEvents(
     });
     if (!res.ok) {
       console.error(`[gcal] feed ${res.status} for tenant ${tenantId}`);
-      return [];
+      return null;
     }
-    raw = await res.text();
+    return await res.text();
   } catch (err) {
     console.error("[gcal] fetch failed:", err);
-    return [];
+    return null;
   }
+}
+
+/** The Google Calendar's own time zone (X-WR-TIMEZONE), or null. */
+export async function getGoogleCalendarTimeZone(
+  tenantId: string,
+  icsUrl: string | null | undefined,
+): Promise<string | null> {
+  if (!icsUrl) return null;
+  const raw = await fetchFeed(tenantId, icsUrl);
+  return raw ? parseCalendarTimeZone(raw) : null;
+}
+
+export async function getGoogleCalendarEvents(
+  tenantId: string,
+  icsUrl: string | null | undefined,
+): Promise<GoogleEvent[]> {
+  if (!icsUrl) return [];
+
+  const raw = await fetchFeed(tenantId, icsUrl);
+  if (raw === null) return [];
 
   let events;
   try {

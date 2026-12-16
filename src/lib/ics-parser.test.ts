@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { expandEvents, parseICS } from "./ics-parser";
+import { expandEvents, parseCalendarTimeZone, parseICS } from "./ics-parser";
 
 const ics = (...events: string[]) =>
   ["BEGIN:VCALENDAR", "VERSION:2.0", ...events, "END:VCALENDAR"].join("\r\n");
@@ -84,4 +84,12 @@ test("monthly BYDAY still finds occurrences when the window starts mid-series", 
     out.map((e) => e.start.toISOString().slice(0, 10)),
     ["2026-04-06", "2026-05-04", "2026-06-01"],
   );
+});
+
+test("reads the calendar's own time zone from X-WR-TIMEZONE", () => {
+  assert.equal(
+    parseCalendarTimeZone(["BEGIN:VCALENDAR", "VERSION:2.0", "X-WR-CALNAME:Knowing Northwood", "X-WR-TIMEZONE:America/New_York", "END:VCALENDAR"].join("\r\n")),
+    "America/New_York",
+  );
+  assert.equal(parseCalendarTimeZone(ics()), null);
 });

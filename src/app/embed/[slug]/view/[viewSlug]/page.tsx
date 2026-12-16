@@ -1,5 +1,5 @@
 import { TimeZoneProvider } from "@/lib/time-zone-context";
-import { validTimeZone } from "@/lib/event-time";
+import { getTenantTimeZone } from "@/lib/tenant-time-zone";
 import { getTenantBySlug } from "@/lib/tenant";
 import { hasFeature } from "@/lib/plans";
 import { getApprovedEvents } from "@/lib/prisma-tenant";
@@ -21,6 +21,7 @@ export default async function ViewPage({
 
   const tenant = await getTenantBySlug(slug);
   if (!tenant) notFound();
+  const zone = await getTenantTimeZone(tenant);
 
   const view = await prisma.calendarView.findFirst({
     where: { tenantId: tenant.id, slug: viewSlug },
@@ -124,7 +125,7 @@ export default async function ViewPage({
           </div>
         )}
 
-        <TimeZoneProvider zone={validTimeZone(tenant.timezone)}>
+        <TimeZoneProvider zone={zone}>
           <CalendarView
             events={events}
             categories={viewCategories}

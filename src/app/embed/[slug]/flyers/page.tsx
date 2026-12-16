@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { TimeZoneProvider } from "@/lib/time-zone-context";
-import { validTimeZone } from "@/lib/event-time";
+import { getTenantTimeZone } from "@/lib/tenant-time-zone";
 import { getTenantBySlug } from "@/lib/tenant";
 import { getMergedApprovedEvents } from "@/lib/merged-events";
 import { recordPageView } from "@/lib/page-views";
@@ -20,6 +20,7 @@ export default async function FlyersPage({
 
   const tenant = await getTenantBySlug(slug);
   if (!tenant) notFound();
+  const zone = await getTenantTimeZone(tenant);
 
   void recordPageView(tenant.id, "events");
 
@@ -77,7 +78,7 @@ export default async function FlyersPage({
         <link rel="stylesheet" href={fontLink} />
       )}
       <div className="mx-auto max-w-2xl">
-        <TimeZoneProvider zone={validTimeZone(tenant.timezone)}>
+        <TimeZoneProvider zone={zone}>
           <FlyerGrid
             events={flyerEvents}
             primaryColor={tenant.primaryColor}

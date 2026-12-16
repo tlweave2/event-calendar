@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { TimeZoneProvider } from "@/lib/time-zone-context";
-import { validTimeZone } from "@/lib/event-time";
+import { getTenantTimeZone } from "@/lib/tenant-time-zone";
 import { getTenantBySlug } from "@/lib/tenant";
 import { hasFeature } from "@/lib/plans";
 import { getMergedApprovedEvents } from "@/lib/merged-events";
@@ -22,6 +22,7 @@ export default async function CalendarPage({
 
   const tenant = await getTenantBySlug(slug);
   if (!tenant) notFound();
+  const zone = await getTenantTimeZone(tenant);
 
   void recordPageView(tenant.id, "calendar");
 
@@ -115,7 +116,7 @@ export default async function CalendarPage({
           </div>
         )}
 
-        <TimeZoneProvider zone={validTimeZone(tenant.timezone)}>
+        <TimeZoneProvider zone={zone}>
           <CalendarView
             events={events}
             categories={tenant.categories}

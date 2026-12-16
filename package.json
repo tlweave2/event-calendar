@@ -9,7 +9,8 @@
     "lint": "eslint",
     "db:reset": "prisma migrate reset --force",
     "test": "TZ=UTC node --import tsx --test \"src/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "audit:timezones": "tsx scripts/audit-timezones.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

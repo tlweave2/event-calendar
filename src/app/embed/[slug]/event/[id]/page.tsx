@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { formatInZone, validTimeZone } from "@/lib/event-time";
+import { formatInZone } from "@/lib/event-time";
+import { getTenantTimeZone } from "@/lib/tenant-time-zone";
 import { notFound } from "next/navigation";
 import { getTenantBySlug } from "@/lib/tenant";
 import { getEventById } from "@/lib/prisma-tenant";
@@ -71,7 +72,7 @@ export default async function EventPage({ params, searchParams }: Props) {
   const bgParam = Array.isArray(sp.bg) ? sp.bg[0] : sp.bg;
   const darkParam = Array.isArray(sp.dark) ? sp.dark[0] : sp.dark;
 
-  const zone = validTimeZone(tenant.timezone);
+  const zone = await getTenantTimeZone(tenant);
   const font = fontParam ?? tenant.embedFontFamily ?? undefined;
   const bgColor = bgParam ?? tenant.embedBgColor ?? undefined;
   const darkMode = darkParam === "true" || (!darkParam && Boolean(tenant.embedDarkMode));

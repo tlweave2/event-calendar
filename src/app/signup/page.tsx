@@ -40,6 +40,9 @@ export default function SignupPage() {
       orgName: values.orgName,
       email: values.email,
       password: values.password,
+      // Start the organization in the signer-up's own time zone; they can
+      // change it in the setup wizard or Branding settings.
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
 
     if (!result.success) {

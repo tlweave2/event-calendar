@@ -23,6 +23,32 @@ export function validTimeZone(zone: string | null | undefined): string | undefin
   }
 }
 
+/**
+ * Time zones organizations get without choosing one: new signups were created
+ * with America/New_York, and the database column defaults to
+ * America/Los_Angeles. A tenant on one of these may never have picked it.
+ */
+export const UNCHOSEN_DEFAULT_TIME_ZONES: readonly string[] = [
+  "America/New_York",
+  "America/Los_Angeles",
+];
+
+/**
+ * The zone to show a tenant's events in. A zone the tenant deliberately chose
+ * wins. If the setting is still one of the untouched defaults and the tenant's
+ * Google Calendar feed states its own time zone, the feed's zone is used:
+ * an organization's Google Calendar is almost always set to where it is.
+ */
+export function pickTimeZone(
+  setting: string | null | undefined,
+  feedZone: string | null | undefined,
+): string | undefined {
+  const chosen = validTimeZone(setting);
+  const fromFeed = validTimeZone(feedZone);
+  if (fromFeed && (!chosen || UNCHOSEN_DEFAULT_TIME_ZONES.includes(chosen))) return fromFeed;
+  return chosen;
+}
+
 /** date-fns options that make a call work in the given zone. */
 export function inZone(zone?: string) {
   return zone ? { in: tz(zone) } : undefined;

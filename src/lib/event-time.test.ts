@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dayKey, dayLabel, formatInZone, isUpcoming, validTimeZone } from "./event-time";
+import { dayKey, dayLabel, formatInZone, isUpcoming, pickTimeZone, validTimeZone } from "./event-time";
 
 // The test script runs with TZ=UTC, so these also prove the zone argument,
 // not the machine's time zone, decides the result.
@@ -61,4 +61,20 @@ test("validTimeZone accepts real zones and rejects others", () => {
   assert.equal(validTimeZone(NY), NY);
   assert.equal(validTimeZone("Not/AZone"), undefined);
   assert.equal(validTimeZone(null), undefined);
+});
+
+test("pickTimeZone: a deliberately chosen zone wins over the feed", () => {
+  assert.equal(pickTimeZone("America/Chicago", "America/New_York"), "America/Chicago");
+});
+
+test("pickTimeZone: an untouched default gives way to the feed's zone", () => {
+  assert.equal(pickTimeZone("America/Los_Angeles", "America/New_York"), "America/New_York");
+  assert.equal(pickTimeZone("America/New_York", "America/Denver"), "America/Denver");
+});
+
+test("pickTimeZone: without a usable feed zone the setting is used", () => {
+  assert.equal(pickTimeZone("America/Los_Angeles", null), "America/Los_Angeles");
+  assert.equal(pickTimeZone("America/New_York", "Not/AZone"), "America/New_York");
+  assert.equal(pickTimeZone("Bogus/Zone", "America/New_York"), "America/New_York");
+  assert.equal(pickTimeZone("Bogus/Zone", null), undefined);
 });
