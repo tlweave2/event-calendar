@@ -75,8 +75,12 @@ export default function CalendarView({
   const [displayedMonth, setDisplayedMonth] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState<{ date: Date; events: CalendarEvent[] } | null>(null);
 
+  // Finished events are hidden everywhere in this view (list, month grid,
+  // search results); past events remain in the source calendar.
+  const upcomingEvents = useMemo(() => events.filter((e) => isUpcoming(e)), [events]);
+
   const filtered = useMemo(() => {
-    return events.filter((e) => {
+    return upcomingEvents.filter((e) => {
       const matchesSearch =
         !search ||
         e.title.toLowerCase().includes(search.toLowerCase()) ||
@@ -88,15 +92,11 @@ export default function CalendarView({
 
       return matchesSearch && matchesCategory;
     });
-  }, [events, search, categoryFilter]);
-
-  // The list only shows events that haven't finished; the month grid keeps
-  // past events so earlier days still show what happened.
-  const upcomingFiltered = useMemo(() => filtered.filter((e) => isUpcoming(e)), [filtered]);
+  }, [upcomingEvents, search, categoryFilter]);
 
   const accent = primaryColor ?? "#2563eb";
 
-  if (events.length === 0) {
+  if (upcomingEvents.length === 0) {
     return (
       <div className={`py-20 text-center ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
         <p className="text-lg">{emptyStateMessage || "No upcoming events"}</p>
@@ -187,7 +187,7 @@ export default function CalendarView({
 
       {view === "list" && (search || categoryFilter !== "all") ? (
         <p className={`text-sm ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
-          {upcomingFiltered.length} event{upcomingFiltered.length !== 1 ? "s" : ""} found
+          {filtered.length} event{filtered.length !== 1 ? "s" : ""} found
         </p>
       ) : null}
 
@@ -253,14 +253,14 @@ export default function CalendarView({
         </>
       ) : (
         <div className="space-y-3">
-          {upcomingFiltered.length === 0 ? (
+          {filtered.length === 0 ? (
             <p className={`py-12 text-center ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
               {search || categoryFilter !== "all"
                 ? "No events match your search."
                 : emptyStateMessage || "No upcoming events"}
             </p>
           ) : (
-            upcomingFiltered.map((event) => {
+            filtered.map((event) => {
               if (cardStyle === "compact") {
                 return (
                   <CompactEventRow
@@ -323,7 +323,7 @@ export default function CalendarView({
 
       {showFlyerGallery && (
         <FlyerGallery
-          events={events}
+          events={upcomingEvents}
           currentMonth={displayedMonth}
           tenantSlug={tenantSlug}
           darkMode={darkMode}
