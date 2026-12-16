@@ -4,7 +4,9 @@ import { safeFetch } from "@/lib/safe-fetch";
 
 const EXPANSION_MONTHS = 12;
 const REVALIDATE_SECONDS = 600;
-const LOOKBACK_DAYS = 1;
+// How far back Google events are kept. The month grid shows past events
+// (faded), so keep about three months; upcoming-only lists drop the rest.
+const LOOKBACK_DAYS = 92;
 const GCAL_PREFIX = "gcal_";
 
 export function isGoogleEventId(id: string): boolean {

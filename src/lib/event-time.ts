@@ -85,3 +85,18 @@ export function isUpcoming(event: Timed, now: Date = new Date(), zone?: string):
   if (event.endAt) return new Date(event.endAt).getTime() > now.getTime();
   return endOfDay(new Date(event.startAt), inZone(zone)).getTime() >= now.getTime();
 }
+
+/**
+ * Drops events that ended more than a day ago, for sending upcoming-only lists
+ * from the server. The day's margin means no event a visitor's browser would
+ * still show is dropped, whatever the viewer's time zone; the browser does the
+ * exact filtering with isUpcoming.
+ */
+export function withoutLongPastEvents<T extends Timed>(
+  events: T[],
+  zone?: string,
+  now: Date = new Date(),
+): T[] {
+  const cutoff = new Date(now.getTime() - 86_400_000);
+  return events.filter((e) => isUpcoming(e, cutoff, zone));
+}

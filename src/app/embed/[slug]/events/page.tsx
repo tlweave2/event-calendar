@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { TimeZoneProvider } from "@/lib/time-zone-context";
 import { getTenantTimeZone } from "@/lib/tenant-time-zone";
+import { withoutLongPastEvents } from "@/lib/event-time";
 import { getTenantBySlug } from "@/lib/tenant";
 import { getMergedApprovedEvents } from "@/lib/merged-events";
 import { recordPageView } from "@/lib/page-views";
@@ -24,7 +25,8 @@ export default async function EventsOnlyPage({
 
   void recordPageView(tenant.id, "events");
 
-  const events = await getMergedApprovedEvents(tenant);
+  // The list only shows events that haven't ended, so don't send past ones.
+  const events = withoutLongPastEvents(await getMergedApprovedEvents(tenant), zone);
 
   const param = (key: string) => {
     const value = sp[key];
