@@ -18,6 +18,7 @@ import CalendarGrid from "./CalendarGrid";
 import EventModal from "./EventModal";
 import ImageLightbox from "./ImageLightbox";
 import FlyerGallery from "./FlyerGallery";
+import { isUpcoming } from "@/lib/upcoming";
 
 type ViewMode = "list" | "grid";
 
@@ -88,6 +89,10 @@ export default function CalendarView({
       return matchesSearch && matchesCategory;
     });
   }, [events, search, categoryFilter]);
+
+  // The list only shows events that haven't finished; the month grid keeps
+  // past events so earlier days still show what happened.
+  const upcomingFiltered = useMemo(() => filtered.filter((e) => isUpcoming(e)), [filtered]);
 
   const accent = primaryColor ?? "#2563eb";
 
@@ -182,7 +187,7 @@ export default function CalendarView({
 
       {view === "list" && (search || categoryFilter !== "all") ? (
         <p className={`text-sm ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
-          {filtered.length} event{filtered.length !== 1 ? "s" : ""} found
+          {upcomingFiltered.length} event{upcomingFiltered.length !== 1 ? "s" : ""} found
         </p>
       ) : null}
 
@@ -248,12 +253,14 @@ export default function CalendarView({
         </>
       ) : (
         <div className="space-y-3">
-          {filtered.length === 0 ? (
+          {upcomingFiltered.length === 0 ? (
             <p className={`py-12 text-center ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
-              No events match your search.
+              {search || categoryFilter !== "all"
+                ? "No events match your search."
+                : emptyStateMessage || "No upcoming events"}
             </p>
           ) : (
-            filtered.map((event) => {
+            upcomingFiltered.map((event) => {
               if (cardStyle === "compact") {
                 return (
                   <CompactEventRow

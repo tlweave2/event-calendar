@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { format, isToday, isTomorrow } from "date-fns";
 import { formatCost } from "@/lib/format";
+import { isUpcoming, localDayKey } from "@/lib/upcoming";
 
 type CalendarEvent = {
   id: string;
@@ -35,8 +36,9 @@ export default function EventsList({
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const accent = primaryColor ?? "#2563eb";
+  const upcoming = useMemo(() => events.filter((e) => isUpcoming(e)), [events]);
 
-  if (events.length === 0) {
+  if (upcoming.length === 0) {
     return (
       <p className={`py-12 text-center text-sm ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
         No upcoming events
@@ -44,10 +46,10 @@ export default function EventsList({
     );
   }
 
-  // Group by calendar date
+  // Group by the viewer's local calendar date
   const groups = new Map<string, CalendarEvent[]>();
-  for (const event of events) {
-    const key = format(new Date(event.startAt), "yyyy-MM-dd");
+  for (const event of upcoming) {
+    const key = localDayKey(event.startAt);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(event);
   }
@@ -60,7 +62,7 @@ export default function EventsList({
             className="mb-2 border-b pb-1 text-xs font-semibold uppercase tracking-widest"
             style={{ color: accent, borderColor: `${accent}33` }}
           >
-            {dayLabel(new Date(dateKey))}
+            {dayLabel(new Date(dayEvents[0].startAt))}
           </div>
 
           <div className="space-y-2">
