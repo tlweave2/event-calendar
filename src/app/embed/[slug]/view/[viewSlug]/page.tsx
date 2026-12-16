@@ -1,3 +1,5 @@
+import { TimeZoneProvider } from "@/lib/time-zone-context";
+import { getTenantTimeZone } from "@/lib/tenant-time-zone";
 import { getTenantBySlug } from "@/lib/tenant";
 import { hasFeature } from "@/lib/plans";
 import { getApprovedEvents } from "@/lib/prisma-tenant";
@@ -19,6 +21,7 @@ export default async function ViewPage({
 
   const tenant = await getTenantBySlug(slug);
   if (!tenant) notFound();
+  const zone = await getTenantTimeZone(tenant);
 
   const view = await prisma.calendarView.findFirst({
     where: { tenantId: tenant.id, slug: viewSlug },
@@ -122,20 +125,22 @@ export default async function ViewPage({
           </div>
         )}
 
-        <CalendarView
-          events={events}
-          categories={viewCategories}
-          primaryColor={tenant.primaryColor}
-          tenantSlug={slug}
-          defaultView={defaultView}
-          hideSearch={hideSearch}
-          hideCategories={hideCategories}
-          hideSubmit={hideSubmit}
-          showBadge={!hasFeature(tenant.plan, "removeBadge")}
-          darkMode={darkMode}
-          cardStyle={cardStyle}
-          showFlyerGallery={tenant.embedShowFlyerGallery}
-        />
+        <TimeZoneProvider zone={zone}>
+          <CalendarView
+            events={events}
+            categories={viewCategories}
+            primaryColor={tenant.primaryColor}
+            tenantSlug={slug}
+            defaultView={defaultView}
+            hideSearch={hideSearch}
+            hideCategories={hideCategories}
+            hideSubmit={hideSubmit}
+            showBadge={!hasFeature(tenant.plan, "removeBadge")}
+            darkMode={darkMode}
+            cardStyle={cardStyle}
+            showFlyerGallery={tenant.embedShowFlyerGallery}
+          />
+        </TimeZoneProvider>
       </div>
     </div>
   );

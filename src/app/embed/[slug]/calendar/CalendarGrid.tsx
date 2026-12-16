@@ -11,8 +11,10 @@ import {
   isToday,
   addMonths,
   subMonths,
-  format,
 } from "date-fns";
+import { TZDate } from "@date-fns/tz";
+import { dayKey, formatInZone, inZone, isUpcoming } from "@/lib/event-time";
+import { useTimeZone } from "@/lib/time-zone-context";
 
 type Category = { id: string; name: string; color: string | null };
 
@@ -47,7 +49,8 @@ export default function CalendarGrid({
   cardStyle?: "modern" | "compact" | "image" | "minimal";
   onMonthChange?: (month: Date) => void;
 }) {
-  const [current, setCurrent] = useState(new Date());
+  const zone = useTimeZone();
+  const [current, setCurrent] = useState<Date>(() => (zone ? TZDate.tz(zone) : new Date()));
   const accent = primaryColor ?? "#2563eb";
 
   useEffect(() => {
@@ -56,20 +59,30 @@ export default function CalendarGrid({
   }, []);
 
   const days = useMemo(() => {
-    const start = startOfWeek(startOfMonth(current));
-    const end = endOfWeek(endOfMonth(current));
-    return eachDayOfInterval({ start, end });
-  }, [current]);
+    const opts = inZone(zone);
+    const start = startOfWeek(startOfMonth(current, opts), opts);
+    const end = endOfWeek(endOfMonth(current, opts), opts);
+    return eachDayOfInterval({ start, end }, opts);
+  }, [current, zone]);
 
   const eventsByDay = useMemo(() => {
     const map = new Map<string, CalendarEvent[]>();
     for (const event of events) {
-      const key = format(new Date(event.startAt), "yyyy-MM-dd");
+      const key = dayKey(event.startAt, zone);
       if (!map.has(key)) map.set(key, []);
       map.get(key)!.push(event);
     }
     return map;
-  }, [events]);
+  }, [events, zone]);
+
+  // Events that have already finished are shown faded.
+  const pastIds = useMemo(
+    () => new Set(events.filter((e) => !isUpcoming(e, undefined, zone)).map((e) => e.id)),
+    [events, zone],
+  );
+  const pastClass = (event: CalendarEvent) => (pastIds.has(event.id) ? " opacity-40" : "");
+  const pastTitle = (event: CalendarEvent) =>
+    pastIds.has(event.id) ? `${event.title} (ended)` : event.title;
 
   return (
     <div className={`overflow-hidden rounded-lg border ${darkMode ? "border-gray-700 bg-gray-900" : "bg-white"}`}>
@@ -92,7 +105,7 @@ export default function CalendarGrid({
           >
             ‹
           </button>
-          <h2 className="text-lg font-medium">{format(current, "MMMM yyyy")}</h2>
+          <h2 className="text-lg font-medium">{formatInZone(current, "MMMM yyyy", zone)}</h2>
           <button
             onClick={() => {
               setCurrent((d) => {
@@ -128,7 +141,7 @@ export default function CalendarGrid({
             ‹
           </button>
           <h2 className="text-lg font-semibold text-white">
-            {format(current, "MMMM yyyy")}
+            {formatInZone(current, "MMMM yyyy", zone)}
           </h2>
           <button
             onClick={() => {
@@ -156,10 +169,10 @@ export default function CalendarGrid({
 
       <div className="grid grid-cols-7">
         {days.map((day, index) => {
-          const key = format(day, "yyyy-MM-dd");
+          const key = dayKey(day, zone);
           const dayEvents = eventsByDay.get(key) ?? [];
-          const inMonth = isSameMonth(day, current);
-          const today = isToday(day);
+          const inMonth = isSameMonth(day, current, inZone(zone));
+          const today = isToday(day, inZone(zone));
 
           const hasEvents = dayEvents.length > 0;
 
@@ -181,7 +194,7 @@ export default function CalendarGrid({
                   }`}
                   style={today ? { backgroundColor: accent } : undefined}
                 >
-                  {format(day, "d")}
+                  {formatInZone(day, "d", zone)}
                 </span>
               </div>
 
@@ -194,9 +207,9 @@ export default function CalendarGrid({
                           <button
                             key={event.id}
                             onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
-                            className="h-2 w-2 rounded-full"
+                            className={`h-2 w-2 rounded-full${pastClass(event)}`}
                             style={{ backgroundColor: event.category?.color ?? accent }}
-                            title={event.title}
+                            title={pastTitle(event)}
                           />
                         ))}
                       </div>
@@ -213,7 +226,8 @@ export default function CalendarGrid({
                       <button
                         key={event.id}
                         onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
-                        className="flex w-full items-center gap-1 truncate"
+                        className={`flex w-full items-center gap-1 truncate${pastClass(event)}`}
+                        title={pastTitle(event)}
                       >
                         {event.imageUrl ? (
                           <img
@@ -255,7 +269,8 @@ export default function CalendarGrid({
                         onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
                         className={`w-full truncate text-left ${
                           darkMode ? "text-gray-400" : "text-gray-500"
-                        }`}
+                        }${pastClass(event)}`}
+                        title={pastTitle(event)}
                         style={{ fontSize: "10px" }}
                       >
                         {event.title}
@@ -273,10 +288,11 @@ export default function CalendarGrid({
                       <button
                         key={event.id}
                         onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
-                        className="w-full truncate rounded px-1.5 py-0.5 text-left text-xs font-medium text-white"
+                        className={`w-full truncate rounded px-1.5 py-0.5 text-left text-xs font-medium text-white${pastClass(event)}`}
+                        title={pastTitle(event)}
                         style={{ backgroundColor: event.category?.color ?? accent }}
                       >
-                        {format(new Date(event.startAt), "h:mma")} {event.title}
+                        {formatInZone(event.startAt, "h:mma", zone)} {event.title}
                       </button>
                     ))}
                     {dayEvents.length > 3 && (

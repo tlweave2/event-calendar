@@ -4,20 +4,28 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { slugify } from "@/lib/slugify";
+import { validTimeZone } from "@/lib/event-time";
 
 const createTenantSchema = z.object({
   orgName: z.string().min(2).max(255),
   email: z.string().email(),
   password: z.string().min(8, "Password must be at least 8 characters"),
+  timezone: z.string().max(50).optional(),
 });
 
-export async function createTenant(input: { orgName: string; email: string; password: string }) {
+export async function createTenant(input: {
+  orgName: string;
+  email: string;
+  password: string;
+  timezone?: string;
+}) {
   const parsed = createTenantSchema.safeParse(input);
   if (!parsed.success) {
     return { success: false, errors: parsed.error.flatten().fieldErrors };
   }
 
   const { orgName, email, password } = parsed.data;
+  const timezone = validTimeZone(parsed.data.timezone) ?? "America/New_York";
 
   // Generate a unique slug from org name.
   const baseSlug = slugify(orgName);
@@ -34,7 +42,7 @@ export async function createTenant(input: { orgName: string; email: string; pass
       slug,
       name: orgName,
       plan: "FREE",
-      timezone: "America/New_York",
+      timezone,
       categories: {
         create: [
           { name: "Arts & Culture", sortOrder: 0, color: "#7c3aed" },

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { format } from "date-fns";
+import { formatInZone } from "@/lib/event-time";
+import { useTimeZone } from "@/lib/time-zone-context";
 import { useState } from "react";
 import { formatCost } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,7 @@ export default function EventModal({
   tenantSlug: string;
   darkMode?: boolean;
 }) {
+  const zone = useTimeZone();
   const accent = primaryColor ?? "#2563eb";
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const isGoogleEvent = event.id.startsWith("gcal_");
@@ -87,10 +89,10 @@ export default function EventModal({
               <div className={`flex gap-2 ${darkMode ? "text-gray-300" : "text-gray-600"}`}>
                 <span>🗓</span>
                 <span>
-                  {format(new Date(event.startAt), "EEEE, MMMM d, yyyy")}
+                  {formatInZone(event.startAt, "EEEE, MMMM d, yyyy", zone)}
                   <br />
-                  {format(new Date(event.startAt), "h:mm a")}
-                  {event.endAt && ` – ${format(new Date(event.endAt), "h:mm a")}`}
+                  {formatInZone(event.startAt, "h:mm a", zone)}
+                  {event.endAt && ` – ${formatInZone(event.endAt, "h:mm a", zone)}`}
                 </span>
               </div>
 

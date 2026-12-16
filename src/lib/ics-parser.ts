@@ -121,6 +121,15 @@ function parseRRule(value: string): RRule | null {
   };
 }
 
+/**
+ * The calendar's own time zone from the X-WR-TIMEZONE header that Google
+ * Calendar (and most other calendar apps) put in their feeds, or null.
+ */
+export function parseCalendarTimeZone(raw: string): string | null {
+  const m = /^X-WR-TIMEZONE:(.+)$/im.exec(unfold(raw));
+  return m ? m[1].trim() || null : null;
+}
+
 export function parseICS(raw: string): ParsedEvent[] {
   const text = unfold(raw);
   const events: ParsedEvent[] = [];
