@@ -1,10 +1,10 @@
 /**
  * Date helpers for the public embeds.
  *
- * Event dates and times are shown in the organization's time zone (the
- * tenant's `timezone` setting), so a 6 PM event reads 6 PM for every visitor
- * and the server and browser render the same text. When no valid zone is
- * given, the runtime's local time zone is used.
+ * Event dates and times are shown in the organization's time zone (see
+ * pickTimeZone), so a 6 PM event reads 6 PM for every visitor and the server
+ * and browser render the same text. When no zone is given, the runtime's
+ * local time zone is used.
  */
 import { tz } from "@date-fns/tz";
 import { endOfDay, format, isToday, isTomorrow } from "date-fns";
@@ -34,19 +34,23 @@ export const UNCHOSEN_DEFAULT_TIME_ZONES: readonly string[] = [
 ];
 
 /**
- * The zone to show a tenant's events in. A zone the tenant deliberately chose
- * wins. If the setting is still one of the untouched defaults and the tenant's
- * Google Calendar feed states its own time zone, the feed's zone is used:
- * an organization's Google Calendar is almost always set to where it is.
+ * The zone to show a tenant's events in, or undefined for the viewer's own
+ * local zone:
+ *
+ * 1. A zone the tenant deliberately chose (anything but the defaults).
+ * 2. Otherwise the zone its Google Calendar feed states: an organization's
+ *    Google Calendar is almost always set to where it is.
+ * 3. Otherwise undefined. A default the tenant may never have looked at is
+ *    not trusted, so those tenants keep the viewer's local time, which is
+ *    right for local visitors and is how the embeds behaved before.
  */
 export function pickTimeZone(
   setting: string | null | undefined,
   feedZone: string | null | undefined,
 ): string | undefined {
   const chosen = validTimeZone(setting);
-  const fromFeed = validTimeZone(feedZone);
-  if (fromFeed && (!chosen || UNCHOSEN_DEFAULT_TIME_ZONES.includes(chosen))) return fromFeed;
-  return chosen;
+  if (chosen && !UNCHOSEN_DEFAULT_TIME_ZONES.includes(chosen)) return chosen;
+  return validTimeZone(feedZone);
 }
 
 /** date-fns options that make a call work in the given zone. */

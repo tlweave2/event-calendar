@@ -6,8 +6,10 @@
  *
  * For each tenant it shows the saved setting, the time zone its Google
  * Calendar feed states (if any), and the zone the embeds will use. Tenants
- * flagged "CHECK" are still on an untouched default with no feed zone to fall
- * back on; confirm their zone in Branding settings.
+ * marked "viewer's local time" are on an untouched default with no feed zone,
+ * so their embeds show each visitor's own local time, as before. Setting their
+ * real zone in Branding settings makes times right for out-of-town visitors
+ * too; nothing breaks if they are left as they are.
  */
 import { PrismaClient } from "../generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -46,12 +48,18 @@ async function main() {
   const rows = [];
   for (const t of tenants) {
     const feedZone = t.googleCalendarIcsUrl ? await feedTimeZone(t.googleCalendarIcsUrl) : null;
-    const used = pickTimeZone(t.timezone, feedZone) ?? "(viewer's local zone)";
-    const untouchedDefault = UNCHOSEN_DEFAULT_TIME_ZONES.includes(t.timezone);
-    let status = "ok";
-    if (!validTimeZone(t.timezone) && !feedZone) status = "CHECK: invalid setting";
-    else if (used !== t.timezone) status = "uses feed zone";
-    else if (untouchedDefault && !feedZone) status = "CHECK: default, no feed zone";
+    const picked = pickTimeZone(t.timezone, feedZone);
+    const used = picked ?? "(viewer's local time)";
+    let status: string;
+    if (!picked) {
+      status = validTimeZone(t.timezone)
+        ? "viewer's local time: default zone, no feed zone"
+        : "viewer's local time: invalid setting";
+    } else if (picked === t.timezone && !UNCHOSEN_DEFAULT_TIME_ZONES.includes(t.timezone)) {
+      status = "chosen zone";
+    } else {
+      status = "Google Calendar zone";
+    }
     rows.push({
       slug: t.slug,
       name: t.name,
@@ -63,8 +71,8 @@ async function main() {
   }
 
   console.table(rows);
-  const toCheck = rows.filter((r) => r.status.startsWith("CHECK")).length;
-  console.log(`${rows.length} tenants, ${toCheck} to check.`);
+  const local = rows.filter((r) => r.status.startsWith("viewer's local time")).length;
+  console.log(`${rows.length} tenants, ${local} using viewer's local time (set their zone to improve).`);
 }
 
 main()

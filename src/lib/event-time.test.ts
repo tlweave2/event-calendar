@@ -72,9 +72,17 @@ test("pickTimeZone: an untouched default gives way to the feed's zone", () => {
   assert.equal(pickTimeZone("America/New_York", "America/Denver"), "America/Denver");
 });
 
-test("pickTimeZone: without a usable feed zone the setting is used", () => {
-  assert.equal(pickTimeZone("America/Los_Angeles", null), "America/Los_Angeles");
-  assert.equal(pickTimeZone("America/New_York", "Not/AZone"), "America/New_York");
+test("pickTimeZone: a chosen zone is used even without a feed", () => {
+  assert.equal(pickTimeZone("Pacific/Auckland", null), "Pacific/Auckland");
+});
+
+test("pickTimeZone: an untouched default with no usable feed zone falls back to viewer-local time", () => {
+  assert.equal(pickTimeZone("America/New_York", null), undefined);
+  assert.equal(pickTimeZone("America/Los_Angeles", null), undefined);
+  assert.equal(pickTimeZone("America/New_York", "Not/AZone"), undefined);
+});
+
+test("pickTimeZone: an invalid setting uses the feed zone, else viewer-local time", () => {
   assert.equal(pickTimeZone("Bogus/Zone", "America/New_York"), "America/New_York");
   assert.equal(pickTimeZone("Bogus/Zone", null), undefined);
 });
