@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dayKey, dayLabel, formatInZone, isUpcoming, pickTimeZone, validTimeZone } from "./event-time";
+import {
+  dayKey,
+  dayLabel,
+  formatInZone,
+  isUpcoming,
+  pickTimeZone,
+  validTimeZone,
+  withoutLongPastEvents,
+} from "./event-time";
 
 // The test script runs with TZ=UTC, so these also prove the zone argument,
 // not the machine's time zone, decides the result.
@@ -85,4 +93,16 @@ test("pickTimeZone: an untouched default with no usable feed zone falls back to 
 test("pickTimeZone: an invalid setting uses the feed zone, else viewer-local time", () => {
   assert.equal(pickTimeZone("Bogus/Zone", "America/New_York"), "America/New_York");
   assert.equal(pickTimeZone("Bogus/Zone", null), undefined);
+});
+
+test("withoutLongPastEvents keeps every event the browser could still show", () => {
+  // Server runs in UTC with no organization zone; viewers can be anywhere.
+  const noEnd = { startAt: new Date("2026-12-16T15:00:00Z"), endAt: null }; // 10 AM Dec 16 in NY
+  const ended = { startAt: new Date("2026-12-16T14:00:00Z"), endAt: new Date("2026-12-16T15:00:00Z") };
+  // 11:30 PM Dec 16 in New York: the browser still shows noEnd, so the server keeps it.
+  const lateNY = new Date("2026-12-17T04:30:00Z");
+  assert.equal(isUpcoming(noEnd, lateNY, NY), true);
+  assert.deepEqual(withoutLongPastEvents([noEnd, ended], undefined, lateNY), [noEnd, ended]);
+  // Two days later both are dropped.
+  assert.deepEqual(withoutLongPastEvents([noEnd, ended], undefined, new Date("2026-12-19T00:00:00Z")), []);
 });
