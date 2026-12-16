@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { format, isToday, isTomorrow } from "date-fns";
 import { formatCost } from "@/lib/format";
-import { isUpcoming, localDayKey } from "@/lib/upcoming";
+import { dayKey, dayLabel, formatInZone, isUpcoming } from "@/lib/event-time";
+import { useTimeZone } from "@/lib/time-zone-context";
 
 type CalendarEvent = {
   id: string;
@@ -19,12 +19,6 @@ type CalendarEvent = {
   category: { id: string; name: string; color: string | null } | null;
 };
 
-function dayLabel(date: Date): string {
-  if (isToday(date)) return "Today";
-  if (isTomorrow(date)) return "Tomorrow";
-  return format(date, "EEEE, MMMM d");
-}
-
 export default function EventsList({
   events,
   primaryColor,
@@ -34,9 +28,10 @@ export default function EventsList({
   primaryColor: string | null;
   darkMode?: boolean;
 }) {
+  const zone = useTimeZone();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const accent = primaryColor ?? "#2563eb";
-  const upcoming = useMemo(() => events.filter((e) => isUpcoming(e)), [events]);
+  const upcoming = useMemo(() => events.filter((e) => isUpcoming(e, undefined, zone)), [events, zone]);
 
   if (upcoming.length === 0) {
     return (
@@ -49,7 +44,7 @@ export default function EventsList({
   // Group by the viewer's local calendar date
   const groups = new Map<string, CalendarEvent[]>();
   for (const event of upcoming) {
-    const key = localDayKey(event.startAt);
+    const key = dayKey(event.startAt, zone);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(event);
   }
@@ -62,7 +57,7 @@ export default function EventsList({
             className="mb-2 border-b pb-1 text-xs font-semibold uppercase tracking-widest"
             style={{ color: accent, borderColor: `${accent}33` }}
           >
-            {dayLabel(new Date(dayEvents[0].startAt))}
+            {dayLabel(dayEvents[0].startAt, zone)}
           </div>
 
           <div className="space-y-2">
@@ -82,8 +77,8 @@ export default function EventsList({
                         {event.title}
                       </p>
                       <p className={`mt-0.5 text-xs ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
-                        {format(new Date(event.startAt), "h:mm a")}
-                        {event.endAt && ` – ${format(new Date(event.endAt), "h:mm a")}`}
+                        {formatInZone(event.startAt, "h:mm a", zone)}
+                        {event.endAt && ` – ${formatInZone(event.endAt, "h:mm a", zone)}`}
                         {event.locationName && ` · ${event.locationName}`}
                       </p>
                       {event.category && (

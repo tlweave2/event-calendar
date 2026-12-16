@@ -1,0 +1,64 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { dayKey, dayLabel, formatInZone, isUpcoming, validTimeZone } from "./event-time";
+
+// The test script runs with TZ=UTC, so these also prove the zone argument,
+// not the machine's time zone, decides the result.
+const NY = "America/New_York";
+const now = new Date("2026-12-16T15:00:00Z"); // 10 AM Wed Dec 16 in New York
+
+// Holiday Lantern Paint & Sip: Thu Dec 17, 6–8 PM in New York.
+const lantern = { startAt: new Date("2026-12-17T23:00:00Z"), endAt: new Date("2026-12-18T01:00:00Z") };
+
+test("formats times in the organization's zone", () => {
+  assert.equal(formatInZone(lantern.startAt, "EEEE, MMMM d h:mm a", NY), "Thursday, December 17 6:00 PM");
+  assert.equal(formatInZone(lantern.endAt, "h:mm a", NY), "8:00 PM");
+});
+
+test("groups late-evening events under their local day", () => {
+  // 8 PM Dec 17 in New York is already Dec 18 in UTC.
+  assert.equal(dayKey("2026-12-18T01:00:00Z", NY), "2026-12-17");
+  assert.equal(dayKey("2026-12-18T01:00:00Z"), "2026-12-18");
+});
+
+test("labels days relative to today in the organization's zone", () => {
+  // Real "today" is used, so build dates relative to it.
+  const startOfTodayNY = new Date(`${dayKey(new Date(), NY)}T12:00:00-05:00`);
+  const tomorrowNY = new Date(startOfTodayNY.getTime() + 86_400_000);
+  assert.equal(dayLabel(startOfTodayNY, NY), "Today");
+  assert.equal(dayLabel(tomorrowNY, NY), "Tomorrow");
+  assert.equal(dayLabel("2026-01-01T17:00:00Z", NY), "Thursday, January 1");
+});
+
+test("an event that has ended is not upcoming", () => {
+  assert.equal(
+    isUpcoming({ startAt: new Date("2026-12-15T23:00:00Z"), endAt: new Date("2026-12-16T01:00:00Z") }, now, NY),
+    false,
+  );
+});
+
+test("an event in progress stays upcoming until it ends", () => {
+  assert.equal(
+    isUpcoming({ startAt: new Date("2026-12-16T14:00:00Z"), endAt: new Date("2026-12-16T16:00:00Z") }, now, NY),
+    true,
+  );
+});
+
+test("a future event is upcoming, including serialized dates", () => {
+  assert.equal(isUpcoming(lantern, now, NY), true);
+  assert.equal(isUpcoming({ startAt: "2026-12-17T23:00:00.000Z", endAt: "2026-12-18T01:00:00.000Z" }, now, NY), true);
+});
+
+test("an event without an end time stays listed until midnight in the organization's zone", () => {
+  const sevenPmNY = { startAt: new Date("2026-12-17T00:00:00Z"), endAt: null }; // 7 PM Dec 16 NY
+  // 11:30 PM Dec 16 in New York: still listed, though it is Dec 17 in UTC.
+  assert.equal(isUpcoming(sevenPmNY, new Date("2026-12-17T04:30:00Z"), NY), true);
+  // 12:30 AM Dec 17 in New York: gone.
+  assert.equal(isUpcoming(sevenPmNY, new Date("2026-12-17T05:30:00Z"), NY), false);
+});
+
+test("validTimeZone accepts real zones and rejects others", () => {
+  assert.equal(validTimeZone(NY), NY);
+  assert.equal(validTimeZone("Not/AZone"), undefined);
+  assert.equal(validTimeZone(null), undefined);
+});

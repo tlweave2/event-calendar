@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { format } from "date-fns";
+import { formatInZone } from "@/lib/event-time";
+import { useTimeZone } from "@/lib/time-zone-context";
 import ImageLightbox from "../calendar/ImageLightbox";
 
 type FlyerEvent = {
@@ -22,6 +23,7 @@ export default function FlyerGrid({
   primaryColor: string | null;
   darkMode?: boolean;
 }) {
+  const zone = useTimeZone();
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
   const accent = primaryColor ?? "#2563eb";
 
@@ -65,7 +67,7 @@ export default function FlyerGrid({
                 {event.title}
               </p>
               <p className={`text-xs ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
-                {format(new Date(event.startAt), "MMM d · h:mm a")}
+                {formatInZone(event.startAt, "MMM d · h:mm a", zone)}
               </p>
               {event.locationName && (
                 <p className={`truncate text-xs ${darkMode ? "text-gray-500" : "text-gray-400"}`}>

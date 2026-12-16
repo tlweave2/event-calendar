@@ -4,6 +4,8 @@
 
 import { useMemo } from "react";
 import { isSameMonth } from "date-fns";
+import { inZone } from "@/lib/event-time";
+import { useTimeZone } from "@/lib/time-zone-context";
 
 type CalendarEvent = {
   id: string;
@@ -24,16 +26,17 @@ export default function FlyerGallery({
   tenantSlug: string;
   darkMode?: boolean;
 }) {
+  const zone = useTimeZone();
   const flyers = useMemo(() => {
     const seen = new Set<string>();
     return events.filter((e) => {
       if (!e.imageUrl) return false;
       if (seen.has(e.id)) return false;
-      if (!isSameMonth(new Date(e.startAt), currentMonth)) return false;
+      if (!isSameMonth(new Date(e.startAt), currentMonth, inZone(zone))) return false;
       seen.add(e.id);
       return true;
     });
-  }, [events, currentMonth]);
+  }, [events, currentMonth, zone]);
 
   if (flyers.length === 0) return null;
 

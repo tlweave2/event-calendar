@@ -1,5 +1,7 @@
 export const dynamic = "force-dynamic";
 
+import { TimeZoneProvider } from "@/lib/time-zone-context";
+import { validTimeZone } from "@/lib/event-time";
 import { getTenantBySlug } from "@/lib/tenant";
 import { getMergedApprovedEvents } from "@/lib/merged-events";
 import { recordPageView } from "@/lib/page-views";
@@ -63,11 +65,13 @@ export default async function EventsOnlyPage({
         <link rel="stylesheet" href={fontLink} />
       )}
       <div className="mx-auto max-w-2xl">
-        <EventsList
-          events={events}
-          primaryColor={tenant.primaryColor}
-          darkMode={darkMode}
-        />
+        <TimeZoneProvider zone={validTimeZone(tenant.timezone)}>
+          <EventsList
+            events={events}
+            primaryColor={tenant.primaryColor}
+            darkMode={darkMode}
+          />
+        </TimeZoneProvider>
       </div>
     </div>
   );

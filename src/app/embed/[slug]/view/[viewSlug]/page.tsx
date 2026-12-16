@@ -1,3 +1,5 @@
+import { TimeZoneProvider } from "@/lib/time-zone-context";
+import { validTimeZone } from "@/lib/event-time";
 import { getTenantBySlug } from "@/lib/tenant";
 import { hasFeature } from "@/lib/plans";
 import { getApprovedEvents } from "@/lib/prisma-tenant";
@@ -122,20 +124,22 @@ export default async function ViewPage({
           </div>
         )}
 
-        <CalendarView
-          events={events}
-          categories={viewCategories}
-          primaryColor={tenant.primaryColor}
-          tenantSlug={slug}
-          defaultView={defaultView}
-          hideSearch={hideSearch}
-          hideCategories={hideCategories}
-          hideSubmit={hideSubmit}
-          showBadge={!hasFeature(tenant.plan, "removeBadge")}
-          darkMode={darkMode}
-          cardStyle={cardStyle}
-          showFlyerGallery={tenant.embedShowFlyerGallery}
-        />
+        <TimeZoneProvider zone={validTimeZone(tenant.timezone)}>
+          <CalendarView
+            events={events}
+            categories={viewCategories}
+            primaryColor={tenant.primaryColor}
+            tenantSlug={slug}
+            defaultView={defaultView}
+            hideSearch={hideSearch}
+            hideCategories={hideCategories}
+            hideSubmit={hideSubmit}
+            showBadge={!hasFeature(tenant.plan, "removeBadge")}
+            darkMode={darkMode}
+            cardStyle={cardStyle}
+            showFlyerGallery={tenant.embedShowFlyerGallery}
+          />
+        </TimeZoneProvider>
       </div>
     </div>
   );

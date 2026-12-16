@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { formatCost } from "@/lib/format";
 import { useMemo, useState } from "react";
-import { format, isToday } from "date-fns";
+import { isToday } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
@@ -18,7 +18,8 @@ import CalendarGrid from "./CalendarGrid";
 import EventModal from "./EventModal";
 import ImageLightbox from "./ImageLightbox";
 import FlyerGallery from "./FlyerGallery";
-import { isUpcoming } from "@/lib/upcoming";
+import { dayKey, formatInZone, inZone, isUpcoming } from "@/lib/event-time";
+import { useTimeZone } from "@/lib/time-zone-context";
 
 type ViewMode = "list" | "grid";
 
@@ -67,6 +68,7 @@ export default function CalendarView({
   showFlyerGallery?: boolean;
   emptyStateMessage?: string | null;
 }) {
+  const zone = useTimeZone();
   const [view, setView] = useState<ViewMode>(defaultView);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -92,8 +94,8 @@ export default function CalendarView({
 
   // The list and flyer gallery only show events that haven't finished. The
   // month grid keeps past events (faded) so earlier days don't look empty.
-  const upcomingEvents = useMemo(() => events.filter((e) => isUpcoming(e)), [events]);
-  const upcomingFiltered = useMemo(() => filtered.filter((e) => isUpcoming(e)), [filtered]);
+  const upcomingEvents = useMemo(() => events.filter((e) => isUpcoming(e, undefined, zone)), [events, zone]);
+  const upcomingFiltered = useMemo(() => filtered.filter((e) => isUpcoming(e, undefined, zone)), [filtered, zone]);
 
   const accent = primaryColor ?? "#2563eb";
 
@@ -204,7 +206,7 @@ export default function CalendarView({
                 setModalEvent(dayEvents[0]);
               } else {
                 setSelectedDay((prev) =>
-                  prev && format(prev.date, "yyyy-MM-dd") === format(date, "yyyy-MM-dd")
+                  prev && dayKey(prev.date, zone) === dayKey(date, zone)
                     ? null
                     : { date, events: dayEvents }
                 );
@@ -218,7 +220,7 @@ export default function CalendarView({
             <div className={`rounded-lg border p-4 ${darkMode ? "border-gray-700 bg-gray-800" : "border-gray-200 bg-gray-50"}`}>
               <div className="mb-3 flex items-center justify-between">
                 <h3 className={`text-sm font-semibold ${darkMode ? "text-gray-100" : "text-gray-900"}`}>
-                  {format(selectedDay.date, "EEEE, MMMM d")}
+                  {formatInZone(selectedDay.date, "EEEE, MMMM d", zone)}
                 </h3>
                 <button
                   onClick={() => setSelectedDay(null)}
@@ -232,7 +234,7 @@ export default function CalendarView({
                   <button
                     key={event.id}
                     onClick={() => { setModalEvent(event); setSelectedDay(null); }}
-                    className={`w-full rounded-lg border p-3 text-left transition-colors ${isUpcoming(event) ? "" : "opacity-50 "}${darkMode ? "border-gray-700 bg-gray-900 hover:bg-gray-700" : "border-gray-200 bg-white hover:bg-gray-50"}`}
+                    className={`w-full rounded-lg border p-3 text-left transition-colors ${isUpcoming(event, undefined, zone) ? "" : "opacity-50 "}${darkMode ? "border-gray-700 bg-gray-900 hover:bg-gray-700" : "border-gray-200 bg-white hover:bg-gray-50"}`}
                   >
                     <div className="flex items-start gap-2">
                       {event.category?.color && (
@@ -241,7 +243,7 @@ export default function CalendarView({
                       <div className="min-w-0">
                         <p className={`truncate text-sm font-medium ${darkMode ? "text-gray-100" : "text-gray-900"}`}>{event.title}</p>
                         <p className={`text-xs ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
-                          {format(new Date(event.startAt), "h:mm a")}
+                          {formatInZone(event.startAt, "h:mm a", zone)}
                           {event.locationName && ` · ${event.locationName}`}
                         </p>
                       </div>
@@ -371,7 +373,8 @@ function EventCard({
   tenantSlug: string;
   darkMode: boolean;
 }) {
-  const isHappeningToday = isToday(new Date(event.startAt));
+  const zone = useTimeZone();
+  const isHappeningToday = isToday(new Date(event.startAt), inZone(zone));
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
   return (
@@ -386,13 +389,13 @@ function EventCard({
             style={{ backgroundColor: accent }}
           >
             <span className="text-xs font-medium uppercase opacity-80">
-              {format(new Date(event.startAt), "MMM")}
+              {formatInZone(event.startAt, "MMM", zone)}
             </span>
             <span className="text-2xl font-bold leading-none">
-              {format(new Date(event.startAt), "d")}
+              {formatInZone(event.startAt, "d", zone)}
             </span>
             <span className="text-xs opacity-80">
-              {format(new Date(event.startAt), "EEE")}
+              {formatInZone(event.startAt, "EEE", zone)}
             </span>
           </div>
 
@@ -424,9 +427,9 @@ function EventCard({
                   )}
                 </div>
                 <p className={`mt-0.5 text-sm ${darkMode ? "text-gray-300" : "text-gray-500"}`}>
-                  {format(new Date(event.startAt), "h:mm a")}
+                  {formatInZone(event.startAt, "h:mm a", zone)}
                   {event.endAt &&
-                    ` - ${format(new Date(event.endAt), "h:mm a")}`}
+                    ` - ${formatInZone(event.endAt, "h:mm a", zone)}`}
                   {event.locationName && ` · ${event.locationName}`}
                 </p>
                 {formatCost(event.cost) && (
@@ -526,6 +529,7 @@ function CompactEventRow({
   tenantSlug: string;
   darkMode: boolean;
 }) {
+  const zone = useTimeZone();
   const href = event.id.startsWith("gcal_") ? (event.ticketUrl ?? undefined) : `/embed/${tenantSlug}/event/${event.id}`;
   const Tag = href ? "a" : "div";
   return (
@@ -555,7 +559,7 @@ function CompactEventRow({
         )}
       </div>
       <span className={`shrink-0 text-xs ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
-        {format(new Date(event.startAt), "MMM d, h:mm a")}
+        {formatInZone(event.startAt, "MMM d, h:mm a", zone)}
       </span>
     </Tag>
   );
@@ -572,6 +576,7 @@ function ImageEventCard({
   tenantSlug: string;
   darkMode: boolean;
 }) {
+  const zone = useTimeZone();
   const href = event.id.startsWith("gcal_") ? (event.ticketUrl ?? undefined) : `/embed/${tenantSlug}/event/${event.id}`;
   return (
     <a
@@ -602,8 +607,8 @@ function ImageEventCard({
           {event.title}
         </h3>
         <p className={`mt-0.5 text-xs ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
-          {format(new Date(event.startAt), "MMM d · h:mm a")}
-          {event.endAt && ` - ${format(new Date(event.endAt), "h:mm a")}`}
+          {formatInZone(event.startAt, "MMM d · h:mm a", zone)}
+          {event.endAt && ` - ${formatInZone(event.endAt, "h:mm a", zone)}`}
         </p>
         {event.locationName && (
           <p className={`text-xs ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
@@ -643,6 +648,7 @@ function MinimalEventRow({
   tenantSlug: string;
   darkMode: boolean;
 }) {
+  const zone = useTimeZone();
   const href = event.id.startsWith("gcal_") ? (event.ticketUrl ?? undefined) : `/embed/${tenantSlug}/event/${event.id}`;
   return (
     <a
@@ -653,7 +659,7 @@ function MinimalEventRow({
       style={{ borderBottom: `1px solid ${darkMode ? "#1f2937" : "#f3f4f6"}` }}
     >
       <p className={`text-xs ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
-        {format(new Date(event.startAt), "EEEE, MMMM d · h:mm a")}
+        {formatInZone(event.startAt, "EEEE, MMMM d · h:mm a", zone)}
       </p>
       <p className={`text-sm ${darkMode ? "text-gray-200" : "text-gray-800"}`}>
         {event.title}

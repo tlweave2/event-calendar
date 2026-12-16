@@ -1,5 +1,7 @@
 export const dynamic = "force-dynamic";
 
+import { TimeZoneProvider } from "@/lib/time-zone-context";
+import { validTimeZone } from "@/lib/event-time";
 import { getTenantBySlug } from "@/lib/tenant";
 import { hasFeature } from "@/lib/plans";
 import { getMergedApprovedEvents } from "@/lib/merged-events";
@@ -113,21 +115,23 @@ export default async function CalendarPage({
           </div>
         )}
 
-        <CalendarView
-          events={events}
-          categories={tenant.categories}
-          primaryColor={tenant.primaryColor}
-          tenantSlug={slug}
-          defaultView={defaultView}
-          hideSearch={hideSearch}
-          hideCategories={hideCategories}
-          hideSubmit={hideSubmit}
-          showBadge={showBadge}
-          darkMode={darkMode}
-          cardStyle={cardStyle}
-          showFlyerGallery={showFlyerGallery}
-          emptyStateMessage={tenant.emptyStateMessage}
-        />
+        <TimeZoneProvider zone={validTimeZone(tenant.timezone)}>
+          <CalendarView
+            events={events}
+            categories={tenant.categories}
+            primaryColor={tenant.primaryColor}
+            tenantSlug={slug}
+            defaultView={defaultView}
+            hideSearch={hideSearch}
+            hideCategories={hideCategories}
+            hideSubmit={hideSubmit}
+            showBadge={showBadge}
+            darkMode={darkMode}
+            cardStyle={cardStyle}
+            showFlyerGallery={showFlyerGallery}
+            emptyStateMessage={tenant.emptyStateMessage}
+          />
+        </TimeZoneProvider>
       </div>
     </div>
   );
