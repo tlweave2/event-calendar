@@ -75,12 +75,8 @@ export default function CalendarView({
   const [displayedMonth, setDisplayedMonth] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState<{ date: Date; events: CalendarEvent[] } | null>(null);
 
-  // Finished events are hidden everywhere in this view (list, month grid,
-  // search results); past events remain in the source calendar.
-  const upcomingEvents = useMemo(() => events.filter((e) => isUpcoming(e)), [events]);
-
   const filtered = useMemo(() => {
-    return upcomingEvents.filter((e) => {
+    return events.filter((e) => {
       const matchesSearch =
         !search ||
         e.title.toLowerCase().includes(search.toLowerCase()) ||
@@ -92,11 +88,16 @@ export default function CalendarView({
 
       return matchesSearch && matchesCategory;
     });
-  }, [upcomingEvents, search, categoryFilter]);
+  }, [events, search, categoryFilter]);
+
+  // The list and flyer gallery only show events that haven't finished. The
+  // month grid keeps past events (faded) so earlier days don't look empty.
+  const upcomingEvents = useMemo(() => events.filter((e) => isUpcoming(e)), [events]);
+  const upcomingFiltered = useMemo(() => filtered.filter((e) => isUpcoming(e)), [filtered]);
 
   const accent = primaryColor ?? "#2563eb";
 
-  if (upcomingEvents.length === 0) {
+  if (events.length === 0) {
     return (
       <div className={`py-20 text-center ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
         <p className="text-lg">{emptyStateMessage || "No upcoming events"}</p>
@@ -187,7 +188,7 @@ export default function CalendarView({
 
       {view === "list" && (search || categoryFilter !== "all") ? (
         <p className={`text-sm ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
-          {filtered.length} event{filtered.length !== 1 ? "s" : ""} found
+          {upcomingFiltered.length} event{upcomingFiltered.length !== 1 ? "s" : ""} found
         </p>
       ) : null}
 
@@ -231,7 +232,7 @@ export default function CalendarView({
                   <button
                     key={event.id}
                     onClick={() => { setModalEvent(event); setSelectedDay(null); }}
-                    className={`w-full rounded-lg border p-3 text-left transition-colors ${darkMode ? "border-gray-700 bg-gray-900 hover:bg-gray-700" : "border-gray-200 bg-white hover:bg-gray-50"}`}
+                    className={`w-full rounded-lg border p-3 text-left transition-colors ${isUpcoming(event) ? "" : "opacity-50 "}${darkMode ? "border-gray-700 bg-gray-900 hover:bg-gray-700" : "border-gray-200 bg-white hover:bg-gray-50"}`}
                   >
                     <div className="flex items-start gap-2">
                       {event.category?.color && (
@@ -253,14 +254,14 @@ export default function CalendarView({
         </>
       ) : (
         <div className="space-y-3">
-          {filtered.length === 0 ? (
+          {upcomingFiltered.length === 0 ? (
             <p className={`py-12 text-center ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
               {search || categoryFilter !== "all"
                 ? "No events match your search."
                 : emptyStateMessage || "No upcoming events"}
             </p>
           ) : (
-            filtered.map((event) => {
+            upcomingFiltered.map((event) => {
               if (cardStyle === "compact") {
                 return (
                   <CompactEventRow

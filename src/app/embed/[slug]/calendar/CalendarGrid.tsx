@@ -13,6 +13,7 @@ import {
   subMonths,
   format,
 } from "date-fns";
+import { isUpcoming } from "@/lib/upcoming";
 
 type Category = { id: string; name: string; color: string | null };
 
@@ -70,6 +71,15 @@ export default function CalendarGrid({
     }
     return map;
   }, [events]);
+
+  // Events that have already finished are shown faded.
+  const pastIds = useMemo(
+    () => new Set(events.filter((e) => !isUpcoming(e)).map((e) => e.id)),
+    [events],
+  );
+  const pastClass = (event: CalendarEvent) => (pastIds.has(event.id) ? " opacity-40" : "");
+  const pastTitle = (event: CalendarEvent) =>
+    pastIds.has(event.id) ? `${event.title} (ended)` : event.title;
 
   return (
     <div className={`overflow-hidden rounded-lg border ${darkMode ? "border-gray-700 bg-gray-900" : "bg-white"}`}>
@@ -194,9 +204,9 @@ export default function CalendarGrid({
                           <button
                             key={event.id}
                             onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
-                            className="h-2 w-2 rounded-full"
+                            className={`h-2 w-2 rounded-full${pastClass(event)}`}
                             style={{ backgroundColor: event.category?.color ?? accent }}
-                            title={event.title}
+                            title={pastTitle(event)}
                           />
                         ))}
                       </div>
@@ -213,7 +223,8 @@ export default function CalendarGrid({
                       <button
                         key={event.id}
                         onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
-                        className="flex w-full items-center gap-1 truncate"
+                        className={`flex w-full items-center gap-1 truncate${pastClass(event)}`}
+                        title={pastTitle(event)}
                       >
                         {event.imageUrl ? (
                           <img
@@ -255,7 +266,8 @@ export default function CalendarGrid({
                         onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
                         className={`w-full truncate text-left ${
                           darkMode ? "text-gray-400" : "text-gray-500"
-                        }`}
+                        }${pastClass(event)}`}
+                        title={pastTitle(event)}
                         style={{ fontSize: "10px" }}
                       >
                         {event.title}
@@ -273,7 +285,8 @@ export default function CalendarGrid({
                       <button
                         key={event.id}
                         onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
-                        className="w-full truncate rounded px-1.5 py-0.5 text-left text-xs font-medium text-white"
+                        className={`w-full truncate rounded px-1.5 py-0.5 text-left text-xs font-medium text-white${pastClass(event)}`}
+                        title={pastTitle(event)}
                         style={{ backgroundColor: event.category?.color ?? accent }}
                       >
                         {format(new Date(event.startAt), "h:mma")} {event.title}
