@@ -6,10 +6,10 @@
  *
  * For each tenant it shows the saved setting, the time zone its Google
  * Calendar feed states (if any), and the zone the embeds will use. Tenants
- * marked "viewer's local time" are on an untouched default with no feed zone,
- * so their embeds show each visitor's own local time, as before. Setting their
- * real zone in Branding settings makes times right for out-of-town visitors
- * too; nothing breaks if they are left as they are.
+ * marked "default zone" are on a default setting (America/New_York or
+ * America/Los_Angeles) with no feed zone, so their embeds use that default.
+ * Check those are right; tenants marked "no zone" have an invalid setting and
+ * fall back to the viewer's (or server's) time.
  */
 import { PrismaClient } from "../generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -52,9 +52,9 @@ async function main() {
     const used = picked ?? "(viewer's local time)";
     let status: string;
     if (!picked) {
-      status = validTimeZone(t.timezone)
-        ? "viewer's local time: default zone, no feed zone"
-        : "viewer's local time: invalid setting";
+      status = "no zone: invalid setting, no feed zone";
+    } else if (picked === validTimeZone(t.timezone) && UNCHOSEN_DEFAULT_TIME_ZONES.includes(picked)) {
+      status = "default zone: check it is right";
     } else if (picked === t.timezone && !UNCHOSEN_DEFAULT_TIME_ZONES.includes(t.timezone)) {
       status = "chosen zone";
     } else {
@@ -71,8 +71,9 @@ async function main() {
   }
 
   console.table(rows);
-  const local = rows.filter((r) => r.status.startsWith("viewer's local time")).length;
-  console.log(`${rows.length} tenants, ${local} using viewer's local time (set their zone to improve).`);
+  const defaults = rows.filter((r) => r.status.startsWith("default zone")).length;
+  const none = rows.filter((r) => r.status.startsWith("no zone")).length;
+  console.log(`${rows.length} tenants, ${defaults} on a default zone (check them), ${none} with no valid zone.`);
 }
 
 main()

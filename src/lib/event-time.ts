@@ -34,23 +34,25 @@ export const UNCHOSEN_DEFAULT_TIME_ZONES: readonly string[] = [
 ];
 
 /**
- * The zone to show a tenant's events in, or undefined for the viewer's own
- * local zone:
+ * The zone to show a tenant's events in:
  *
  * 1. A zone the tenant deliberately chose (anything but the defaults).
  * 2. Otherwise the zone its Google Calendar feed states: an organization's
  *    Google Calendar is almost always set to where it is.
- * 3. Otherwise undefined. A default the tenant may never have looked at is
- *    not trusted, so those tenants keep the viewer's local time, which is
- *    right for local visitors and is how the embeds behaved before.
+ * 3. Otherwise the saved setting, even if it is a default. Returning nothing
+ *    here meant "viewer's local time", but server-rendered pages (the event
+ *    detail page, .ics files) have no viewer: they fell back to the server's
+ *    zone, UTC, and showed times hours off from the calendar list.
+ *
+ * Undefined only when neither the setting nor the feed is a valid zone.
  */
 export function pickTimeZone(
   setting: string | null | undefined,
   feedZone: string | null | undefined,
 ): string | undefined {
-  const chosen = validTimeZone(setting);
-  if (chosen && !UNCHOSEN_DEFAULT_TIME_ZONES.includes(chosen)) return chosen;
-  return validTimeZone(feedZone);
+  const saved = validTimeZone(setting);
+  if (saved && !UNCHOSEN_DEFAULT_TIME_ZONES.includes(saved)) return saved;
+  return validTimeZone(feedZone) ?? saved;
 }
 
 /** date-fns options that make a call work in the given zone. */

@@ -84,10 +84,17 @@ test("pickTimeZone: a chosen zone is used even without a feed", () => {
   assert.equal(pickTimeZone("Pacific/Auckland", null), "Pacific/Auckland");
 });
 
-test("pickTimeZone: an untouched default with no usable feed zone falls back to viewer-local time", () => {
-  assert.equal(pickTimeZone("America/New_York", null), undefined);
-  assert.equal(pickTimeZone("America/Los_Angeles", null), undefined);
-  assert.equal(pickTimeZone("America/New_York", "Not/AZone"), undefined);
+test("pickTimeZone: a default setting with no usable feed zone is still used, never the server's UTC", () => {
+  assert.equal(pickTimeZone("America/New_York", null), "America/New_York");
+  assert.equal(pickTimeZone("America/Los_Angeles", null), "America/Los_Angeles");
+  assert.equal(pickTimeZone("America/New_York", "Not/AZone"), "America/New_York");
+});
+
+test("formatInZone: a New York tenant's evening event reads the same day on the server (UTC)", () => {
+  // 8:30 PM EST on Dec 19 is 01:30 UTC on Dec 20.
+  const start = new Date("2026-12-20T01:30:00Z");
+  const zone = pickTimeZone("America/New_York", null);
+  assert.equal(formatInZone(start, "MMMM d h:mm a", zone), "December 19 8:30 PM");
 });
 
 test("pickTimeZone: an invalid setting uses the feed zone, else viewer-local time", () => {
