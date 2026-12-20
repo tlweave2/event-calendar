@@ -1,21 +1,19 @@
 /**
- * Read-only report of which tenants' public embeds may show the wrong time
- * zone. Changes nothing.
+ * Read-only report of the time zone each tenant's events are shown and
+ * entered in. Changes nothing.
  *
  *   DATABASE_URL=... npm run audit:timezones
  *
- * For each tenant it shows the saved setting, the time zone its Google
- * Calendar feed states (if any), and the zone the embeds will use. Tenants
- * marked "viewer's local time" are on an untouched default with no feed zone,
- * so their embeds show each visitor's own local time, as before. Setting their
- * real zone in Branding settings makes times right for out-of-town visitors
- * too; nothing breaks if they are left as they are.
+ * The saved setting is used whenever it is a valid zone. Rows marked
+ * "differs from Google Calendar" have a feed in another zone, which may mean
+ * the setting is wrong; rows marked "no valid zone" fall back to the feed's
+ * zone or the server's.
  */
 import { PrismaClient } from "../generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { parseCalendarTimeZone } from "../src/lib/ics-parser";
-import { UNCHOSEN_DEFAULT_TIME_ZONES, pickTimeZone, validTimeZone } from "../src/lib/event-time";
+import { pickTimeZone, validTimeZone } from "../src/lib/event-time";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -49,16 +47,14 @@ async function main() {
   for (const t of tenants) {
     const feedZone = t.googleCalendarIcsUrl ? await feedTimeZone(t.googleCalendarIcsUrl) : null;
     const picked = pickTimeZone(t.timezone, feedZone);
-    const used = picked ?? "(viewer's local time)";
+    const used = picked ?? "(server's local time)";
     let status: string;
-    if (!picked) {
-      status = validTimeZone(t.timezone)
-        ? "viewer's local time: default zone, no feed zone"
-        : "viewer's local time: invalid setting";
-    } else if (picked === t.timezone && !UNCHOSEN_DEFAULT_TIME_ZONES.includes(t.timezone)) {
-      status = "chosen zone";
+    if (!validTimeZone(t.timezone)) {
+      status = picked ? "no valid zone: using Google Calendar zone" : "no valid zone";
+    } else if (feedZone && validTimeZone(feedZone) && feedZone !== t.timezone) {
+      status = "differs from Google Calendar: check it";
     } else {
-      status = "Google Calendar zone";
+      status = "ok";
     }
     rows.push({
       slug: t.slug,
@@ -71,8 +67,8 @@ async function main() {
   }
 
   console.table(rows);
-  const local = rows.filter((r) => r.status.startsWith("viewer's local time")).length;
-  console.log(`${rows.length} tenants, ${local} using viewer's local time (set their zone to improve).`);
+  const flagged = rows.filter((r) => r.status !== "ok").length;
+  console.log(`${rows.length} tenants, ${flagged} to check.`);
 }
 
 main()

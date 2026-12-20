@@ -1,9 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { addWeeks } from "date-fns";
 import {
   dayKey,
   dayLabel,
   formatInZone,
+  inZone,
+  fromZonedInput,
+  toZonedInput,
   isUpcoming,
   pickTimeZone,
   validTimeZone,
@@ -71,28 +75,55 @@ test("validTimeZone accepts real zones and rejects others", () => {
   assert.equal(validTimeZone(null), undefined);
 });
 
-test("pickTimeZone: a deliberately chosen zone wins over the feed", () => {
+test("pickTimeZone: the saved zone is used, defaults included", () => {
   assert.equal(pickTimeZone("America/Chicago", "America/New_York"), "America/Chicago");
-});
-
-test("pickTimeZone: an untouched default gives way to the feed's zone", () => {
-  assert.equal(pickTimeZone("America/Los_Angeles", "America/New_York"), "America/New_York");
-  assert.equal(pickTimeZone("America/New_York", "America/Denver"), "America/Denver");
-});
-
-test("pickTimeZone: a chosen zone is used even without a feed", () => {
+  assert.equal(pickTimeZone("America/New_York", "America/Denver"), "America/New_York");
+  assert.equal(pickTimeZone("America/New_York", null), "America/New_York");
   assert.equal(pickTimeZone("Pacific/Auckland", null), "Pacific/Auckland");
 });
 
-test("pickTimeZone: an untouched default with no usable feed zone falls back to viewer-local time", () => {
-  assert.equal(pickTimeZone("America/New_York", null), undefined);
-  assert.equal(pickTimeZone("America/Los_Angeles", null), undefined);
-  assert.equal(pickTimeZone("America/New_York", "Not/AZone"), undefined);
-});
-
-test("pickTimeZone: an invalid setting uses the feed zone, else viewer-local time", () => {
+test("pickTimeZone: an invalid setting uses the feed zone, else the runtime's zone", () => {
   assert.equal(pickTimeZone("Bogus/Zone", "America/New_York"), "America/New_York");
   assert.equal(pickTimeZone("Bogus/Zone", null), undefined);
+  assert.equal(pickTimeZone(null, "Not/AZone"), undefined);
+});
+
+test("a New York evening event reads the same day on a UTC server", () => {
+  // 8:30 PM EST on Dec 19 is 01:30 UTC on Dec 20.
+  const start = new Date("2026-12-20T01:30:00Z");
+  const zone = pickTimeZone("America/New_York", null);
+  assert.equal(formatInZone(start, "MMMM d h:mm a", zone), "December 19 8:30 PM");
+});
+
+test("fromZonedInput reads a form time in the organization's zone", () => {
+  assert.equal(
+    fromZonedInput("2026-12-19T20:30", "America/New_York").toISOString(),
+    "2026-12-20T01:30:00.000Z",
+  );
+  // Daylight time: Eastern is UTC-4 in July.
+  assert.equal(
+    fromZonedInput("2026-07-04T21:00", "America/New_York").toISOString(),
+    "2026-07-05T01:00:00.000Z",
+  );
+  assert.equal(
+    fromZonedInput("2026-12-19T20:30", "America/Los_Angeles").toISOString(),
+    "2026-12-20T04:30:00.000Z",
+  );
+});
+
+test("fromZonedInput leaves a value with an offset as that instant", () => {
+  assert.equal(
+    fromZonedInput("2026-12-20T01:30:00.000Z", "America/New_York").toISOString(),
+    "2026-12-20T01:30:00.000Z",
+  );
+});
+
+test("toZonedInput and fromZonedInput round-trip", () => {
+  const instant = new Date("2026-03-08T07:30:00Z"); // 3:30 AM EDT, just after the clocks change
+  const value = toZonedInput(instant, "America/New_York");
+  assert.equal(value, "2026-03-08T03:30");
+  assert.equal(fromZonedInput(value, "America/New_York").toISOString(), instant.toISOString());
+  assert.equal(toZonedInput(null, "America/New_York"), "");
 });
 
 test("withoutLongPastEvents keeps every event the browser could still show", () => {
@@ -105,4 +136,10 @@ test("withoutLongPastEvents keeps every event the browser could still show", () 
   assert.deepEqual(withoutLongPastEvents([noEnd, ended], undefined, lateNY), [noEnd, ended]);
   // Two days later both are dropped.
   assert.deepEqual(withoutLongPastEvents([noEnd, ended], undefined, new Date("2026-12-19T00:00:00Z")), []);
+});
+
+test("weekly repeats in the organization's zone keep their local time across daylight saving", () => {
+  const first = fromZonedInput("2026-10-30T20:30", "America/New_York"); // EDT
+  const next = addWeeks(first, 1, inZone("America/New_York")); // after clocks go back
+  assert.equal(formatInZone(next, "MMM d h:mm a", "America/New_York"), "Nov 6 8:30 PM");
 });

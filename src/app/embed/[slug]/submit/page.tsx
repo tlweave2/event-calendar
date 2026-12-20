@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import SubmitEventForm from "./SubmitEventForm";
 import { recordPageView } from "@/lib/page-views";
 import { createFormToken } from "@/lib/spam-guard";
+import { getTenantTimeZone } from "@/lib/tenant-time-zone";
 
 export default async function SubmitPage({
   params,
@@ -21,6 +22,7 @@ export default async function SubmitPage({
   if (!tenant) notFound();
 
   void recordPageView(tenant.id, "submit");
+  const zone = await getTenantTimeZone(tenant);
 
   // Embed settings: query params override tenant defaults.
   const fontParam = Array.isArray(sp.font) ? sp.font[0] : sp.font;
@@ -78,6 +80,7 @@ export default async function SubmitPage({
           isPro={isPro}
           showBadge={showBadge}
           formToken={createFormToken(tenant.id)}
+          zone={zone}
         />
       </div>
     </div>

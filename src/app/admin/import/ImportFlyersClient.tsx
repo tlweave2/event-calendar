@@ -13,6 +13,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { createEventFromImport } from "@/lib/actions/create-event-from-import";
+import { fromZonedInput } from "@/lib/event-time";
+import { useTimeZone } from "@/lib/time-zone-context";
 
 type Category = { id: string; name: string };
 
@@ -48,6 +50,7 @@ export default function ImportFlyersClient({
   tenantSlug: string;
   categories: Category[];
 }) {
+  const zone = useTimeZone();
   const [cards, setCards] = useState<FlyerCard[]>([]);
   const [lightbox, setLightbox] = useState<string | null>(null);
 
@@ -160,8 +163,9 @@ export default function ImportFlyersClient({
         tenantId,
         title: card.extracted.title ?? "",
         description: card.extracted.description,
-        startAt: card.extracted.startAt ?? "",
-        endAt: card.extracted.endAt,
+        // The flyer's times are wall-clock times in the organization's zone.
+        startAt: fromZonedInput(card.extracted.startAt, zone).toISOString(),
+        endAt: card.extracted.endAt ? fromZonedInput(card.extracted.endAt, zone).toISOString() : undefined,
         locationName: card.extracted.locationName,
         address: card.extracted.address,
         cost: card.extracted.cost,

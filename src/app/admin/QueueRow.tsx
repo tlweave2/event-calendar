@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { moderateEvent } from "@/lib/actions/moderate-event";
 import { Button } from "@/components/ui/button";
-import { format } from "date-fns";
+import { formatInZone } from "@/lib/event-time";
+import { useTimeZone } from "@/lib/time-zone-context";
 
 type Event = {
   id: string;
@@ -17,6 +18,7 @@ type Event = {
 };
 
 export default function QueueRow({ event }: { event: Event }) {
+  const zone = useTimeZone();
   const [expanded, setExpanded] = useState(false);
   const [loading, setLoading] = useState<"APPROVED" | "REJECTED" | null>(null);
   const [done, setDone] = useState(false);
@@ -36,13 +38,13 @@ export default function QueueRow({ event }: { event: Event }) {
       <div className="grid grid-cols-[3.25rem_1fr] gap-4 px-5 py-4 sm:grid-cols-[3.25rem_1fr_auto]">
         <div className="text-center leading-none">
           <div className="text-[0.65rem] font-semibold uppercase tracking-wider text-gray-500">
-            {format(start, "EEE")}
+            {formatInZone(start, "EEE", zone)}
           </div>
           <div className="mt-1 text-2xl font-semibold" style={{ fontFamily: "var(--app-serif)" }}>
-            {format(start, "d")}
+            {formatInZone(start, "d", zone)}
           </div>
           <div className="mt-1 text-[0.65rem] uppercase tracking-wider text-gray-500">
-            {format(start, "MMM")}
+            {formatInZone(start, "MMM", zone)}
           </div>
         </div>
 
@@ -57,7 +59,7 @@ export default function QueueRow({ event }: { event: Event }) {
             {event.title}
           </button>
           <p className="mt-0.5 text-sm text-gray-600">
-            {format(start, "h:mm a")}
+            {formatInZone(start, "h:mm a", zone)}
             {event.locationName && ` · ${event.locationName}`}
             {event.category && ` · ${event.category.name}`}
           </p>

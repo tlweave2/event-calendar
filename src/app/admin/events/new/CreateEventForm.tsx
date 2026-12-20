@@ -7,6 +7,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { createEventFromImport } from "@/lib/actions/create-event-from-import";
+import { fromZonedInput } from "@/lib/event-time";
+import { useTimeZone } from "@/lib/time-zone-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -42,6 +44,7 @@ export default function CreateEventForm({
   categories: Category[];
 }) {
   const router = useRouter();
+  const zone = useTimeZone();
   const [serverError, setServerError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [imageUrl, setImageUrl] = useState<string | undefined>();
@@ -98,8 +101,8 @@ export default function CreateEventForm({
         tenantId,
         title: values.title,
         description: values.description,
-        startAt: new Date(values.startAt).toISOString(),
-        endAt: values.endAt ? new Date(values.endAt).toISOString() : undefined,
+        startAt: fromZonedInput(values.startAt, zone).toISOString(),
+        endAt: values.endAt ? fromZonedInput(values.endAt, zone).toISOString() : undefined,
         locationName: values.locationName,
         address: values.address,
         categoryId: values.categoryId || undefined,

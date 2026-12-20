@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { sendAdminNotification, sendSubmissionConfirmation } from "@/lib/email";
 import { checkEventLimit } from "@/lib/plan-limits";
 import { createEventSeries } from "./create-event-series";
+import { getTenantTimeZone } from "@/lib/tenant-time-zone";
 import { demoFormError, isDemoTenant } from "@/lib/demo-guard";
 import { deliverWebhook } from "@/lib/webhook";
 import { LIMITS, checkFormToken, consumeRateLimits, getClientIp } from "@/lib/spam-guard";
@@ -128,6 +129,7 @@ export async function submitEvent(input: SubmitEventInput): Promise<SubmitResult
       imageUrl: data.imageUrl,
       rule: data.recurrence,
       occurrences: data.occurrences,
+      zone: await getTenantTimeZone(tenant),
       status,
     });
 
