@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { formatInZone } from "@/lib/event-time";
+import EventTime from "./EventTime";
 import { getTenantTimeZone } from "@/lib/tenant-time-zone";
 import { notFound } from "next/navigation";
 import { getTenantBySlug } from "@/lib/tenant";
@@ -73,6 +73,8 @@ export default async function EventPage({ params, searchParams }: Props) {
   const darkParam = Array.isArray(sp.dark) ? sp.dark[0] : sp.dark;
 
   const zone = await getTenantTimeZone(tenant);
+  const start = new Date(event.startAt).toISOString();
+  const end = event.endAt ? new Date(event.endAt).toISOString() : null;
   const font = fontParam ?? tenant.embedFontFamily ?? undefined;
   const bgColor = bgParam ?? tenant.embedBgColor ?? undefined;
   const darkMode = darkParam === "true" || (!darkParam && Boolean(tenant.embedDarkMode));
@@ -162,11 +164,16 @@ export default async function EventPage({ params, searchParams }: Props) {
                 <span className="text-lg">📅</span>
                 <div>
                   <p className={`font-medium ${darkMode ? "text-gray-100" : "text-gray-900"}`}>
-                    {formatInZone(event.startAt, "EEEE, MMMM d, yyyy", zone)}
+                    <EventTime date={start} pattern="EEEE, MMMM d, yyyy" zone={zone} />
                   </p>
                   <p className={darkMode ? "text-gray-300" : "text-gray-500"}>
-                    {formatInZone(event.startAt, "h:mm a", zone)}
-                    {event.endAt && ` - ${formatInZone(event.endAt, "h:mm a", zone)}`}
+                    <EventTime date={start} pattern="h:mm a" zone={zone} />
+                    {end && (
+                      <>
+                        {" - "}
+                        <EventTime date={end} pattern="h:mm a" zone={zone} />
+                      </>
+                    )}
                   </p>
                 </div>
               </div>
