@@ -1,6 +1,7 @@
 // Server-only helper. Deliberately NOT a "use server" module: exporting it as
 // a server action would let anyone create approved events on any tenant.
 import { addMonths, addWeeks } from "date-fns";
+import { inZone } from "@/lib/event-time";
 import { prisma } from "@/lib/prisma";
 
 export type RecurrenceRule = "weekly" | "biweekly" | "monthly";
@@ -22,17 +23,24 @@ export async function createEventSeries(input: {
   status?: "PENDING" | "APPROVED";
   rule: RecurrenceRule;
   occurrences: number;
+  /** The organization's zone: repeats keep the same local time across daylight saving changes. */
+  zone?: string;
 }): Promise<{ success: true; seriesId: string } | { success: false; error: string }> {
-  const { rule, occurrences, startAt, endAt, tenantId, status = "PENDING", ...eventData } = input;
+  const { rule, occurrences, startAt, endAt, tenantId, zone, status = "PENDING", ...eventData } = input;
 
   const count = Math.min(Math.max(occurrences, 1), 52);
   const duration = endAt ? endAt.getTime() - startAt.getTime() : null;
 
   const dates: Date[] = [];
   for (let index = 0; index < count; index++) {
-    if (rule === "weekly") dates.push(addWeeks(startAt, index));
-    else if (rule === "biweekly") dates.push(addWeeks(startAt, index * 2));
-    else dates.push(addMonths(startAt, index));
+    const opts = inZone(zone);
+    const date =
+      rule === "weekly"
+        ? addWeeks(startAt, index, opts)
+        : rule === "biweekly"
+          ? addWeeks(startAt, index * 2, opts)
+          : addMonths(startAt, index, opts);
+    dates.push(new Date(date.getTime()));
   }
 
   try {

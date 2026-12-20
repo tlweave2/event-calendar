@@ -7,6 +7,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { updateEvent } from "@/lib/actions/update-event";
 import { updateEventSeries } from "@/lib/actions/update-event-series";
+import { fromZonedInput, toZonedInput } from "@/lib/event-time";
+import { useTimeZone } from "@/lib/time-zone-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -34,15 +36,6 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 type Category = { id: string; name: string };
-
-function toDatetimeLocal(date: Date | string | null): string {
-  if (!date) return "";
-  const d = new Date(date);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-    d.getHours()
-  )}:${pad(d.getMinutes())}`;
-}
 
 export default function EditEventForm({
   event,
@@ -75,6 +68,7 @@ export default function EditEventForm({
   const [scope, setScope] = useState<"one" | "following" | null>(seriesId ? null : "one");
   const [showScopeModal, setShowScopeModal] = useState(!!seriesId);
 
+  const zone = useTimeZone();
   const {
     register,
     handleSubmit,
@@ -85,8 +79,8 @@ export default function EditEventForm({
     defaultValues: {
       title: event.title,
       description: event.description ?? "",
-      startAt: toDatetimeLocal(event.startAt),
-      endAt: toDatetimeLocal(event.endAt),
+      startAt: toZonedInput(event.startAt, zone),
+      endAt: toZonedInput(event.endAt, zone),
       locationName: event.locationName ?? "",
       address: event.address ?? "",
       categoryId: event.categoryId ?? "",
@@ -96,8 +90,14 @@ export default function EditEventForm({
     },
   });
 
-  const onSubmit = async (values: FormValues) => {
+  const onSubmit = async (formValues: FormValues) => {
     setServerError(null);
+    // Times are entered in the organization's zone; send them as instants.
+    const values = {
+      ...formValues,
+      startAt: fromZonedInput(formValues.startAt, zone).toISOString(),
+      endAt: formValues.endAt ? fromZonedInput(formValues.endAt, zone).toISOString() : formValues.endAt,
+    };
     const result = seriesId
       ? await updateEventSeries({
           eventId: event.id,

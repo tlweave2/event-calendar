@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { format } from "date-fns";
+import { formatInZone } from "@/lib/event-time";
+import { useTimeZone } from "@/lib/time-zone-context";
 import Link from "next/link";
 import { bulkModerateEvents } from "@/lib/actions/bulk-moderate";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ type EventRow = {
 };
 
 export default function BulkActions({ events }: { events: EventRow[] }) {
+  const zone = useTimeZone();
   const [selected, setSelected] = useState<string[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -144,7 +146,7 @@ export default function BulkActions({ events }: { events: EventRow[] }) {
                 </div>
               </TableCell>
               <TableCell className="whitespace-nowrap text-gray-500">
-                {format(new Date(event.startAt), "MMM d, yyyy")}
+                {formatInZone(event.startAt, "MMM d, yyyy", zone)}
               </TableCell>
               <TableCell className="text-gray-500">
                 {event.category?.name ?? <span className="text-gray-300">-</span>}

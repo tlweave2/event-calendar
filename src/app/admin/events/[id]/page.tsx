@@ -2,7 +2,8 @@ import { auth } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import { getEventById, getCategories } from "@/lib/prisma-tenant";
 import { prisma } from "@/lib/prisma";
-import { format } from "date-fns";
+import { formatInZone } from "@/lib/event-time";
+import { getTenantTimeZoneById } from "@/lib/tenant-time-zone";
 import Link from "next/link";
 import Image from "next/image";
 import EventActions from "./EventActions";
@@ -17,9 +18,10 @@ export default async function EventDetailPage({
   if (!session) redirect("/admin/login");
 
   const { id } = await params;
-  const [event, categories] = await Promise.all([
+  const [event, categories, zone] = await Promise.all([
     getEventById(session.user.tenantId, id),
     getCategories(session.user.tenantId),
+    getTenantTimeZoneById(session.user.tenantId),
   ]);
   if (!event) notFound();
 
@@ -87,7 +89,7 @@ export default async function EventDetailPage({
             <div>
               <p className="mb-0.5 text-xs uppercase tracking-wide text-gray-400">Start</p>
               <p className="text-gray-700">
-                {format(new Date(event.startAt), "MMM d, yyyy · h:mm a")}
+                {formatInZone(event.startAt, "MMM d, yyyy · h:mm a", zone)}
               </p>
             </div>
 
@@ -95,7 +97,7 @@ export default async function EventDetailPage({
               <div>
                 <p className="mb-0.5 text-xs uppercase tracking-wide text-gray-400">End</p>
                 <p className="text-gray-700">
-                  {format(new Date(event.endAt), "MMM d, yyyy · h:mm a")}
+                  {formatInZone(event.endAt, "MMM d, yyyy · h:mm a", zone)}
                 </p>
               </div>
             )}
@@ -185,7 +187,7 @@ export default async function EventDetailPage({
               {siblings.length + 1} total
             </span>
           </h2>
-          <SeriesList siblings={siblings} />
+          <SeriesList siblings={siblings} zone={zone} />
         </div>
       )}
     </div>
@@ -194,7 +196,9 @@ export default async function EventDetailPage({
 
 function SeriesList({
   siblings,
+  zone,
 }: {
+  zone?: string;
   siblings: Array<{
     id: string;
     startAt: Date;
@@ -231,7 +235,7 @@ function SeriesList({
           className={rowClass}
         >
           <span className="text-gray-700">
-            #{sibling.seriesIndex ?? "?"} · {format(new Date(sibling.startAt), "EEE, MMM d, yyyy · h:mm a")}
+            #{sibling.seriesIndex ?? "?"} · {formatInZone(sibling.startAt, "EEE, MMM d, yyyy · h:mm a", zone)}
           </span>
           <StatusBadge status={sibling.status} />
         </Link>
@@ -253,7 +257,7 @@ function SeriesList({
                 className={rowClass}
               >
                 <span className="text-gray-700">
-                  #{sibling.seriesIndex ?? "?"} · {format(new Date(sibling.startAt), "EEE, MMM d, yyyy · h:mm a")}
+                  #{sibling.seriesIndex ?? "?"} · {formatInZone(sibling.startAt, "EEE, MMM d, yyyy · h:mm a", zone)}
                 </span>
                 <StatusBadge status={sibling.status} />
               </Link>

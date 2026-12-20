@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { headers } from "next/headers";
 import AdminSidebar from "./AdminSidebar";
 import DemoBanner from "./DemoBanner";
+import { TimeZoneProvider } from "@/lib/time-zone-context";
+import { getTenantTimeZone } from "@/lib/tenant-time-zone";
 
 export default async function AdminLayout({
   children,
@@ -32,11 +34,22 @@ export default async function AdminLayout({
     }),
     prisma.tenant.findUnique({
       where: { id: session.user.tenantId },
-      select: { slug: true, name: true, isDemoSandbox: true, plan: true },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        isDemoSandbox: true,
+        plan: true,
+        timezone: true,
+        googleCalendarIcsUrl: true,
+      },
     }),
   ]);
 
+  const zone = tenant ? await getTenantTimeZone(tenant) : undefined;
+
   return (
+    <TimeZoneProvider zone={zone}>
     <div className="app-ui min-h-screen">
       <AdminSidebar
         tenantName={tenant?.name ?? "Event Calendar"}
@@ -50,5 +63,6 @@ export default async function AdminLayout({
         {children}
       </main>
     </div>
+    </TimeZoneProvider>
   );
 }

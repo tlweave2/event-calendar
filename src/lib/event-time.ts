@@ -1,12 +1,12 @@
 /**
  * Date helpers for the public embeds.
  *
- * Event dates and times are shown in the organization's time zone (see
- * pickTimeZone), so a 6 PM event reads 6 PM for every visitor and the server
- * and browser render the same text. When no zone is given, the runtime's
- * local time zone is used.
+ * Event dates and times are shown and entered in the organization's time zone
+ * (see pickTimeZone), so a 6 PM event reads 6 PM for every visitor and the
+ * server and browser render the same text. When no zone is given, the
+ * runtime's local time zone is used.
  */
-import { tz } from "@date-fns/tz";
+import { TZDate, tz } from "@date-fns/tz";
 import { endOfDay, format, isToday, isTomorrow } from "date-fns";
 
 type DateInput = Date | string | number;
@@ -24,33 +24,15 @@ export function validTimeZone(zone: string | null | undefined): string | undefin
 }
 
 /**
- * Time zones organizations get without choosing one: new signups were created
- * with America/New_York, and the database column defaults to
- * America/Los_Angeles. A tenant on one of these may never have picked it.
- */
-export const UNCHOSEN_DEFAULT_TIME_ZONES: readonly string[] = [
-  "America/New_York",
-  "America/Los_Angeles",
-];
-
-/**
- * The zone to show a tenant's events in, or undefined for the viewer's own
- * local zone:
- *
- * 1. A zone the tenant deliberately chose (anything but the defaults).
- * 2. Otherwise the zone its Google Calendar feed states: an organization's
- *    Google Calendar is almost always set to where it is.
- * 3. Otherwise undefined. A default the tenant may never have looked at is
- *    not trusted, so those tenants keep the viewer's local time, which is
- *    right for local visitors and is how the embeds behaved before.
+ * The zone to show and enter a tenant's events in: the zone the tenant saved,
+ * else (only if that is not a valid zone) the zone its Google Calendar feed
+ * states, else undefined (the runtime's local zone).
  */
 export function pickTimeZone(
   setting: string | null | undefined,
   feedZone: string | null | undefined,
 ): string | undefined {
-  const chosen = validTimeZone(setting);
-  if (chosen && !UNCHOSEN_DEFAULT_TIME_ZONES.includes(chosen)) return chosen;
-  return validTimeZone(feedZone);
+  return validTimeZone(setting) ?? validTimeZone(feedZone);
 }
 
 /** date-fns options that make a call work in the given zone. */
@@ -99,4 +81,28 @@ export function withoutLongPastEvents<T extends Timed>(
 ): T[] {
   const cutoff = new Date(now.getTime() - 86_400_000);
   return events.filter((e) => isUpcoming(e, cutoff, zone));
+}
+
+const INPUT_PATTERN = "yyyy-MM-dd'T'HH:mm";
+
+/**
+ * A date as a datetime-local input value ("2026-12-19T20:30") in the given
+ * zone, so the form shows the time as the organization's calendar does.
+ */
+export function toZonedInput(date: DateInput | null | undefined, zone?: string): string {
+  return date ? formatInZone(date, INPUT_PATTERN, zone) : "";
+}
+
+/**
+ * Reads a datetime-local value ("2026-12-19T20:30") as a wall-clock time in
+ * the given zone and returns the instant. Without a zone it is read in the
+ * runtime's local zone. A value that already carries an offset or "Z" is
+ * returned as that instant.
+ */
+export function fromZonedInput(value: string, zone?: string): Date {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim());
+  if (!m) return new Date(value);
+  const [y, mo, d, h, mi, sec] = m.slice(1).map((n) => Number(n ?? 0));
+  if (!zone) return new Date(y, mo - 1, d, h, mi, sec);
+  return new Date(new TZDate(y, mo - 1, d, h, mi, sec, zone).getTime());
 }

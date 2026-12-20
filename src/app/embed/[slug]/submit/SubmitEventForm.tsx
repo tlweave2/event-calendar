@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { submitEvent } from "@/lib/actions/submit-event";
+import { fromZonedInput } from "@/lib/event-time";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -46,6 +47,7 @@ export default function SubmitEventForm({
   isPro = false,
   showBadge = true,
   formToken,
+  zone,
 }: {
   tenantSlug: string;
   categories: Category[];
@@ -54,6 +56,8 @@ export default function SubmitEventForm({
   isPro?: boolean;
   showBadge?: boolean;
   formToken: string;
+  /** The organization's time zone: times are entered as its local times. */
+  zone?: string;
 }) {
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -209,8 +213,8 @@ export default function SubmitEventForm({
       tenantSlug,
       title: values.title,
       description: values.description,
-      startAt: new Date(values.startAt).toISOString(),
-      endAt: values.endAt ? new Date(values.endAt).toISOString() : undefined,
+      startAt: fromZonedInput(values.startAt, zone).toISOString(),
+      endAt: values.endAt ? fromZonedInput(values.endAt, zone).toISOString() : undefined,
       locationName: values.locationName,
       address: values.address,
       categoryId: values.categoryId,
