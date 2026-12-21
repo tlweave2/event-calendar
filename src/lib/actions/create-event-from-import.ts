@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { isDemoTenant } from "@/lib/demo-guard";
 import { checkEventLimit } from "@/lib/plan-limits";
 import { deliverWebhook } from "@/lib/webhook";
+import { linkFlyerExtraction } from "@/lib/flyer-extraction-log";
 
 export async function createEventFromImport(input: {
   tenantId: string;
@@ -21,6 +22,8 @@ export async function createEventFromImport(input: {
   imageUrl?: string;
   thumbnailUrl?: string;
   dateOnly?: boolean;
+  /** The AI flyer scan that filled this card, if any. */
+  extractionId?: string;
 }) {
   const session = await auth();
   if (!session || session.user.tenantId !== input.tenantId) {
@@ -60,6 +63,8 @@ export async function createEventFromImport(input: {
       status: "APPROVED",
     },
   });
+
+  await linkFlyerExtraction(input.extractionId, input.tenantId, event.id);
 
   // Fire webhook for event.created (imported/approved) — non-blocking
   deliverWebhook(input.tenantId, {

@@ -10,6 +10,7 @@ import { createEventSeries } from "./create-event-series";
 import { getTenantTimeZone } from "@/lib/tenant-time-zone";
 import { demoFormError, isDemoTenant } from "@/lib/demo-guard";
 import { deliverWebhook } from "@/lib/webhook";
+import { linkFlyerExtraction } from "@/lib/flyer-extraction-log";
 import { LIMITS, checkFormToken, consumeRateLimits, getClientIp } from "@/lib/spam-guard";
 
 const submitEventSchema = z.object({
@@ -33,6 +34,8 @@ const submitEventSchema = z.object({
   // Anti-spam: signed render timestamp, and a hidden field people never fill.
   formToken: z.string().max(200).optional(),
   website: z.string().max(500).optional(),
+  // The AI flyer scan that filled this form, if any.
+  extractionId: z.string().uuid().optional(),
 });
 
 export type SubmitEventInput = z.infer<typeof submitEventSchema>;
@@ -51,7 +54,7 @@ export async function submitEvent(input: SubmitEventInput): Promise<SubmitResult
     };
   }
 
-  const { tenantSlug, formToken, website, ...data } = parsed.data;
+  const { tenantSlug, formToken, website, extractionId, ...data } = parsed.data;
 
   const tenant = await prisma.tenant.findUnique({
     where: { slug: tenantSlug },
@@ -191,6 +194,8 @@ export async function submitEvent(input: SubmitEventInput): Promise<SubmitResult
       }).catch((err) => console.error("[webhook] event.created (series) failed:", err));
     }
 
+    await linkFlyerExtraction(extractionId, tenant.id, firstEvent?.id);
+
     revalidatePath(`/embed/${tenantSlug}/calendar`);
     return { success: true, eventId: firstEvent?.id ?? "" };
   }
@@ -259,6 +264,8 @@ export async function submitEvent(input: SubmitEventInput): Promise<SubmitResult
       status: event.status,
     },
   }).catch((err) => console.error("[webhook] event.created failed:", err));
+
+  await linkFlyerExtraction(extractionId, tenant.id, event.id);
 
   revalidatePath(`/embed/${tenantSlug}/calendar`);
 

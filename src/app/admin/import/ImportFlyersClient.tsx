@@ -41,6 +41,8 @@ type FlyerCard = {
   thumbnailUrl?: string;
   thumbnailUploading?: boolean;
   extracted?: Partial<ExtractedEvent>;
+  /** The AI scan record, linked to the event when the card is published. */
+  extractionId?: string;
   saved?: boolean;
   error?: string;
 };
@@ -133,17 +135,20 @@ export default function ImportFlyersClient({
             image: base64,
             mediaType: card.file.type,
             tenantSlug,
+            source: "import",
           }),
         });
 
         if (!extractRes.ok) {
           const body = (await extractRes.json().catch(() => ({}))) as { error?: string };
           updateCard(card.id, { status: "error", error: body.error ?? "AI extraction failed" });
-          return;
+          continue;
         }
 
-        const extracted = (await extractRes.json()) as Partial<ExtractedEvent>;
-        updateCard(card.id, { status: "done", extracted });
+        const { extractionId, ...extracted } = (await extractRes.json()) as Partial<ExtractedEvent> & {
+          extractionId?: string;
+        };
+        updateCard(card.id, { status: "done", extracted, extractionId });
       } catch {
         updateCard(card.id, { status: "error", error: "AI extraction failed" });
       }
@@ -182,6 +187,7 @@ export default function ImportFlyersClient({
         categoryId: card.extracted.categoryId,
         imageUrl: card.imageUrl,
         thumbnailUrl: card.thumbnailUrl,
+        extractionId: card.extractionId,
       });
       updateCard(card.id, { saved: true, status: "done" });
     } catch {

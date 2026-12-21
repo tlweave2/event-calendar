@@ -48,6 +48,7 @@ model Tenant {
   users         User[]
   pageViews     PageView[]
   auditLogs     AuditLog[]
+  flyerExtractions FlyerExtraction[]
   webhookConfig        WebhookConfig?
   googleCalendarIcsUrl String?       @db.VarChar(500)
 
@@ -128,6 +129,7 @@ model Event {
   series    EventSeries? @relation(fields: [seriesId], references: [id], onDelete: SetNull)
   auditLogs AuditLog[]
   pageViews PageView[]
+  flyerExtractions FlyerExtraction[]
 
   @@index([tenantId])
   @@index([tenantId, status])
@@ -294,4 +296,31 @@ model RateLimitHit {
   @@index([kind, key, createdAt])
   @@index([createdAt])
   @@map("rate_limit_hits")
+}
+
+/// One AI flyer scan: what the model read, and what it cost. eventId is set
+/// when the scan's form is saved, so the AI's fields can be compared with the
+/// event as published.
+model FlyerExtraction {
+  id           String   @id @default(uuid())
+  tenantId     String
+  eventId      String?
+  /// "submit" (public form) or "import" (admin flyer import).
+  source       String   @db.VarChar(20)
+  model        String   @db.VarChar(100)
+  /// The normalized fields returned to the form; null when the scan failed.
+  fields       Json?
+  error        String?  @db.VarChar(255)
+  imageBytes   Int?
+  inputTokens  Int?
+  outputTokens Int?
+  latencyMs    Int?
+  createdAt    DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  event  Event? @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@index([eventId])
+  @@map("flyer_extractions")
 }
