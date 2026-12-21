@@ -13,7 +13,7 @@ export default function TermsPage() {
         <h1 style={{ fontSize: "2rem", fontWeight: 600, marginBottom: "0.25rem", fontFamily: "var(--app-serif)", color: "#1c1a16" }}>Terms of Service</h1>
         <p style={{ color: "#585247", marginBottom: "2rem", fontSize: "0.875rem" }}>
           <strong>Effective Date:</strong> April 9, 2026<br />
-          <strong>Last Updated:</strong> April 9, 2026
+          <strong>Last Updated:</strong> December 21, 2026
         </p>
 
         <div style={{ color: "#1c1a16" }}>
@@ -34,15 +34,18 @@ export default function TermsPage() {
             Each account is associated with a single organization (tenant). You may invite additional users to your organization's account. You are responsible for the actions of any users you invite.
           </p>
 
-          <h2 style={{ fontSize: "1.25rem", fontWeight: 600, marginTop: "2rem", marginBottom: "1rem", fontFamily: "var(--app-serif)" }}>3. Free and Paid Plans</h2>
+          <h2 style={{ fontSize: "1.25rem", fontWeight: 600, marginTop: "2rem", marginBottom: "1rem", fontFamily: "var(--app-serif)" }}>3. Pricing</h2>
           <p>
-            Eventful offers a free plan and a paid Pro plan. The free plan includes limited features and a monthly event cap. The Pro plan is billed annually at the price displayed at the time of purchase.
+            Eventful is currently free to use. Every account includes every feature, including unlimited events and AI flyer scanning. AI flyer scanning is limited to a set number of scans per calendar each month, as shown on our website, because each scan has a cost to run.
           </p>
           <p>
-            Payment is processed through Stripe. By subscribing to a paid plan, you authorize us to charge your payment method on a recurring annual basis until you cancel. You may cancel at any time through the billing portal in your account settings. Cancellation takes effect at the end of your current billing period — you retain access to Pro features until then.
+            We also offer a paid custom setup service, priced for each organization. The price and payment terms for that service are agreed in writing before any work begins.
           </p>
           <p>
-            We do not offer refunds for partial billing periods. We reserve the right to change pricing with 30 days' notice. Price changes will not affect your current billing period.
+            If you subscribed to a paid plan in the past, you can view invoices or cancel that subscription through the billing portal in your account settings.
+          </p>
+          <p>
+            We may introduce paid plans or change what the free Service includes in the future. We will give you at least 30 days' notice by email or in the Service before any change that would charge you or remove a feature you use.
           </p>
 
           <h2 style={{ fontSize: "1.25rem", fontWeight: 600, marginTop: "2rem", marginBottom: "1rem", fontFamily: "var(--app-serif)" }}>4. Acceptable Use</h2>
@@ -87,7 +90,7 @@ export default function TermsPage() {
             The Service may include AI-powered features, such as automated extraction of event details from uploaded flyer images. These features are provided as a convenience and may not always be accurate. You are responsible for reviewing and correcting any AI-generated content before publishing.
           </p>
           <p>
-            AI features may be limited to certain plan tiers.
+            AI flyer scanning is available on every account, up to the monthly scan limit described in Section 3. When the limit is reached or an AI feature is unavailable, you can still enter event details by hand.
           </p>
 
           <h2 style={{ fontSize: "1.25rem", fontWeight: 600, marginTop: "2rem", marginBottom: "1rem", fontFamily: "var(--app-serif)" }}>8. Embeddable Widgets</h2>
