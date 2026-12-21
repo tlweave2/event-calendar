@@ -15,6 +15,7 @@ import {
 import { createEventFromImport } from "@/lib/actions/create-event-from-import";
 import { fromZonedInput } from "@/lib/event-time";
 import { useTimeZone } from "@/lib/time-zone-context";
+import ImageUploadField from "@/components/ImageUploadField";
 
 type Category = { id: string; name: string };
 
@@ -36,6 +37,8 @@ type FlyerCard = {
   preview: string;
   status: "idle" | "uploading" | "extracting" | "done" | "error";
   imageUrl?: string;
+  thumbnailUrl?: string;
+  thumbnailUploading?: boolean;
   extracted?: Partial<ExtractedEvent>;
   saved?: boolean;
   error?: string;
@@ -172,6 +175,7 @@ export default function ImportFlyersClient({
         ticketUrl: card.extracted.ticketUrl,
         categoryId: card.extracted.categoryId,
         imageUrl: card.imageUrl,
+        thumbnailUrl: card.thumbnailUrl,
       });
       updateCard(card.id, { saved: true, status: "done" });
     } catch {
@@ -365,10 +369,20 @@ export default function ImportFlyersClient({
                     />
                   </div>
 
+                  <ImageUploadField
+                    label="Calendar thumbnail (optional)"
+                    hint="A small image such as a logo, shown in the calendar and list. Leave empty to use the flyer."
+                    value={card.thumbnailUrl ?? null}
+                    onChange={(url) => updateCard(card.id, { thumbnailUrl: url ?? undefined })}
+                    onError={(message) => updateCard(card.id, { error: message ?? undefined })}
+                    onUploadingChange={(busy) => updateCard(card.id, { thumbnailUploading: busy })}
+                  />
+                  {card.error && <p className="text-xs text-red-500">{card.error}</p>}
+
                   <Button
                     className="w-full bg-green-600 text-white hover:bg-green-700"
                     onClick={() => saveCard(card)}
-                    disabled={!card.extracted.title || !card.extracted.startAt}
+                    disabled={!card.extracted.title || !card.extracted.startAt || card.thumbnailUploading}
                   >
                     Publish to calendar
                   </Button>

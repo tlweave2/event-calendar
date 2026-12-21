@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
+import ImageUploadField from "@/components/ImageUploadField";
 
 const schema = z.object({
   title: z.string().min(3, "Title must be at least 3 characters"),
@@ -63,6 +64,8 @@ export default function SubmitEventForm({
   const [serverError, setServerError] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState<string | undefined>(undefined);
   const [uploading, setUploading] = useState(false);
+  const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
+  const [thumbnailUploading, setThumbnailUploading] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [extractedFields, setExtractedFields] = useState<string[]>([]);
@@ -223,6 +226,7 @@ export default function SubmitEventForm({
       ticketUrl: values.ticketUrl,
       cost: values.cost,
       imageUrl,
+      thumbnailUrl: thumbnailUrl ?? undefined,
       recurrence: recurrence || undefined,
       occurrences: recurrence ? Number(values.occurrences ?? 8) : undefined,
       formToken,
@@ -355,6 +359,16 @@ export default function SubmitEventForm({
                 : "JPG, PNG, WebP, GIF up to 5MB"}
             </p>
           </div>
+
+          <ImageUploadField
+            label="Calendar thumbnail (optional)"
+            hint="A small image such as a logo, shown in the calendar and list. Leave empty to use the image above."
+            value={thumbnailUrl}
+            onChange={setThumbnailUrl}
+            onError={setServerError}
+            onUploadingChange={setThumbnailUploading}
+            darkMode={darkMode}
+          />
 
           <div className="space-y-1">
             <Label htmlFor="title" className={darkMode ? "text-gray-200" : ""}>
@@ -577,7 +591,7 @@ export default function SubmitEventForm({
 
           <Button
             type="submit"
-            disabled={isSubmitting || uploading || extracting}
+            disabled={isSubmitting || uploading || thumbnailUploading || extracting}
             className="w-full"
             style={primaryColor ? { backgroundColor: primaryColor } : {}}
           >

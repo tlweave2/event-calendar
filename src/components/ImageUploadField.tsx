@@ -13,6 +13,7 @@ export default function ImageUploadField({
   onChange,
   onError,
   onUploadingChange,
+  darkMode = false,
 }: {
   label: string;
   hint?: string;
@@ -20,6 +21,7 @@ export default function ImageUploadField({
   onChange: (url: string | null) => void;
   onError: (message: string | null) => void;
   onUploadingChange?: (uploading: boolean) => void;
+  darkMode?: boolean;
 }) {
   const [uploading, setUploading] = useState(false);
 
@@ -59,7 +61,7 @@ export default function ImageUploadField({
 
   return (
     <div className="space-y-2">
-      <Label>{label}</Label>
+      <Label className={darkMode ? "text-gray-200" : ""}>{label}</Label>
       {value && (
         <div className="relative inline-block">
           <img src={value} alt={label} className="h-20 w-20 rounded-md border object-contain bg-white" />
@@ -75,7 +77,7 @@ export default function ImageUploadField({
       )}
       <div>
         <label className="cursor-pointer">
-          <div className="inline-flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50">
+          <div className={`inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm ${darkMode ? "border-gray-600 bg-gray-700 text-gray-200 hover:bg-gray-600" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"}`}>
             {uploading ? (
               <>
                 <div className="h-3 w-3 animate-spin rounded-full border-2 border-gray-400 border-t-transparent" />
