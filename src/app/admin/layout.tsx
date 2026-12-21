@@ -5,6 +5,7 @@ import AdminSidebar from "./AdminSidebar";
 import DemoBanner from "./DemoBanner";
 import { TimeZoneProvider } from "@/lib/time-zone-context";
 import { getTenantTimeZone } from "@/lib/tenant-time-zone";
+import { isOwnerEmail } from "@/lib/owner";
 
 export default async function AdminLayout({
   children,
@@ -57,6 +58,7 @@ export default async function AdminLayout({
         plan={tenant?.plan ?? "FREE"}
         email={session.user.email ?? ""}
         pendingCount={pendingCount}
+        isOwner={isOwnerEmail(session.user.email)}
       />
       <main className="min-h-screen pt-14 md:pt-0 md:pl-60">
         {tenant?.isDemoSandbox && <DemoBanner />}

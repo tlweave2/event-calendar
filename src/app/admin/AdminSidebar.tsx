@@ -42,12 +42,15 @@ export default function AdminSidebar({
   plan,
   email,
   pendingCount,
+  isOwner = false,
 }: {
   tenantName: string;
   tenantSlug: string;
   plan: string;
   email: string;
   pendingCount: number;
+  /** Owners of Eventful itself also see the owner dashboard. */
+  isOwner?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
@@ -66,7 +69,10 @@ export default function AdminSidebar({
   const navContent = (
     <>
       <nav className="flex-1 overflow-y-auto px-3 py-5 text-sm">
-        {NAV_GROUPS.map((group) => {
+        {(isOwner
+          ? [...NAV_GROUPS, { heading: "Eventful", items: [{ href: "/admin/owner", label: "Owner dashboard" }] }]
+          : NAV_GROUPS
+        ).map((group) => {
           const items = group.items.filter((item) => !item.feature || hasFeature(plan, item.feature));
           return (
             <div key={group.heading} className="mb-6">

@@ -13,14 +13,12 @@
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import Anthropic from "@anthropic-ai/sdk";
 import sharp from "sharp";
-import { flyerPrompt, normalizeTimes } from "../src/lib/flyer-extraction";
+import { flyerPrompt, normalizeTimes, scanCost } from "../src/lib/flyer-extraction";
 import { FIELDS, STRICT_FIELDS, parseCsv, scoreFlyer, type Field, type Truth } from "../src/lib/flyer-eval-score";
 
 type Config = {
   name: string;
   model: string;
-  /** USD per million input and output tokens (thinking counts as output). */
-  price: { input: number; output: number };
   /** Longest image side in pixels; undefined sends the original upload. */
   maxSide?: number;
   params: Partial<Anthropic.MessageCreateParamsNonStreaming>;
@@ -31,19 +29,16 @@ const CONFIGS: Config[] = [
     // What production runs today.
     name: "sonnet",
     model: "claude-sonnet-5-5",
-    price: { input: 2, output: 10 },
     params: { max_tokens: 4000, output_config: { effort: "low" } },
   },
   {
     name: "haiku",
     model: "claude-haiku-5-5",
-    price: { input: 0.1, output: 0.5 },
     params: { max_tokens: 2000, thinking: { type: "disabled" }, output_config: { effort: "low" } },
   },
   {
     name: "haiku-small",
     model: "claude-haiku-5-5",
-    price: { input: 0.1, output: 0.5 },
     maxSide: 1200,
     params: { max_tokens: 2000, thinking: { type: "disabled" }, output_config: { effort: "low" } },
   },
@@ -182,10 +177,7 @@ async function main() {
   const rows = configs.map((config) => {
     const mine = results.filter((r) => r.config === config.name);
     const scored = mine.filter((r) => r.score);
-    const cost = mine.reduce(
-      (sum, r) => sum + (r.inputTokens * config.price.input + r.outputTokens * config.price.output) / 1e6,
-      0,
-    );
+    const cost = mine.reduce((sum, r) => sum + scanCost(config.model, r.inputTokens, r.outputTokens), 0);
     const row: Record<string, string> = { setup: config.name };
     for (const f of FIELDS) {
       row[STRICT_FIELDS.includes(f) ? f : `${f}*`] = pct(scored.filter((r) => r.score![f]).length, mine.length);

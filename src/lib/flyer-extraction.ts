@@ -1,6 +1,21 @@
 // The flyer-reading prompt and output cleanup, shared by the extract-flyer
 // route and the offline eval (scripts/flyer-eval.ts) so both test the same thing.
 
+/**
+ * USD per million tokens, for estimating scan cost (thinking counts as
+ * output). Check https://www.anthropic.com/pricing when models change.
+ */
+export const MODEL_PRICES: Record<string, { input: number; output: number }> = {
+  "claude-sonnet-5-5": { input: 2, output: 10 },
+  "claude-haiku-5-5": { input: 0.1, output: 0.5 },
+};
+
+/** Estimated cost in USD of one call, or 0 for a model without a price. */
+export function scanCost(model: string, inputTokens: number, outputTokens: number): number {
+  const price = MODEL_PRICES[model];
+  return price ? (inputTokens * price.input + outputTokens * price.output) / 1e6 : 0;
+}
+
 /** The instructions sent with each flyer image. year fills in a missing year. */
 export function flyerPrompt(year: number): string {
   return `You are helping someone submit a community event to a public calendar. Analyze this event flyer carefully and extract all visible information.

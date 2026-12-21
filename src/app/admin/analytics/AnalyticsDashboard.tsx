@@ -163,9 +163,10 @@ export default function AnalyticsDashboard({
 
       <div className="rounded-lg border bg-white p-5">
         <h2 className="mb-4 text-sm font-medium text-gray-700">Public Page Views (All Time)</h2>
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {[
             { label: "Calendar", count: pageViews.calendar },
+            { label: "List & Flyer Wall", count: pageViews.events },
             { label: "Event Detail", count: pageViews.event },
             { label: "Submit Form", count: pageViews.submit },
           ].map(({ label, count }) => (
