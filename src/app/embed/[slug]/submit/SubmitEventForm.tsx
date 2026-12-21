@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -190,7 +191,7 @@ export default function SubmitEventForm({
             if (data.startAt) {
               // A flyer with a date but no time comes back as "YYYY-MM-DD".
               const noTime = !data.startAt.includes("T");
-              setDateOnly(noTime);
+              flushSync(() => setDateOnly(noTime));
               setValue("startAt", data.startAt);
               filled.push(noTime ? "date" : "date & time");
             }
@@ -437,9 +438,12 @@ export default function SubmitEventForm({
             checked={dateOnly}
             darkMode={darkMode}
             onChange={(checked) => {
-              setValue("startAt", switchStartInput(getValues("startAt") ?? "", checked));
+              const next = switchStartInput(getValues("startAt") ?? "", checked);
+              // Change the input's type first: a browser drops a value that
+              // doesn't fit the input's current type (date vs datetime-local).
+              flushSync(() => setDateOnly(checked));
+              setValue("startAt", next);
               if (checked) setValue("endAt", "");
-              setDateOnly(checked);
             }}
           />
 

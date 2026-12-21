@@ -164,7 +164,7 @@ export default async function EventPage({ params, searchParams }: Props) {
                   <p className={`font-medium ${darkMode ? "text-gray-100" : "text-gray-900"}`}>
                     {formatInZone(event.startAt, "EEEE, MMMM d, yyyy", zone)}
                   </p>
-                  {!event.dateOnly && (
+                  {eventTimeRange(event, zone) && (
                     <p className={darkMode ? "text-gray-300" : "text-gray-500"}>
                       {eventTimeRange(event, zone)}
                     </p>
