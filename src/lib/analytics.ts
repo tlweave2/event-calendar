@@ -13,6 +13,8 @@ export type TenantAnalytics = {
   topCategories: AnalyticsTopCategory[];
   pageViews: {
     calendar: number;
+    /** The event list and flyer wall pages. */
+    events: number;
     event: number;
     submit: number;
     last30Days: Array<{ date: string; count: number }>;
@@ -92,9 +94,10 @@ export async function getTenantAnalytics(tenantId: string): Promise<TenantAnalyt
 
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
-  const [calendarViews, eventViews, submitViews, rawDailyViews, topViewedRaw] =
+  const [calendarViews, listViews, eventViews, submitViews, rawDailyViews, topViewedRaw] =
     await Promise.all([
       prisma.pageView.count({ where: { tenantId, page: "calendar" } }),
+      prisma.pageView.count({ where: { tenantId, page: "events" } }),
       prisma.pageView.count({ where: { tenantId, page: "event" } }),
       prisma.pageView.count({ where: { tenantId, page: "submit" } }),
       prisma.pageView.findMany({
@@ -150,6 +153,7 @@ export async function getTenantAnalytics(tenantId: string): Promise<TenantAnalyt
     topCategories,
     pageViews: {
       calendar: calendarViews,
+      events: listViews,
       event: eventViews,
       submit: submitViews,
       last30Days,
