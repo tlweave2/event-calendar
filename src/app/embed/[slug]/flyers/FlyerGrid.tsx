@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatInZone } from "@/lib/event-time";
+import { formatEventStart } from "@/lib/event-time";
 import { useTimeZone } from "@/lib/time-zone-context";
 import ImageLightbox from "../calendar/ImageLightbox";
 
@@ -9,6 +9,7 @@ type FlyerEvent = {
   id: string;
   title: string;
   startAt: Date;
+  dateOnly?: boolean;
   imageUrl: string;
   locationName: string | null;
   category: { id: string; name: string; color: string | null } | null;
@@ -67,7 +68,7 @@ export default function FlyerGrid({
                 {event.title}
               </p>
               <p className={`text-xs ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
-                {formatInZone(event.startAt, "MMM d · h:mm a", zone)}
+                {formatEventStart(event, "MMM d · h:mm a", zone)}
               </p>
               {event.locationName && (
                 <p className={`truncate text-xs ${darkMode ? "text-gray-500" : "text-gray-400"}`}>

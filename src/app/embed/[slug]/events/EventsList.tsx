@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { formatCost } from "@/lib/format";
-import { dayKey, dayLabel, formatInZone, isUpcoming } from "@/lib/event-time";
+import { dayKey, dayLabel, eventTimeRange, isUpcoming } from "@/lib/event-time";
 import { useTimeZone } from "@/lib/time-zone-context";
 
 type CalendarEvent = {
@@ -11,6 +11,7 @@ type CalendarEvent = {
   description: string | null;
   startAt: Date;
   endAt: Date | null;
+  dateOnly?: boolean;
   locationName: string | null;
   address: string | null;
   ticketUrl: string | null;
@@ -77,9 +78,7 @@ export default function EventsList({
                         {event.title}
                       </p>
                       <p className={`mt-0.5 text-xs ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
-                        {formatInZone(event.startAt, "h:mm a", zone)}
-                        {event.endAt && ` – ${formatInZone(event.endAt, "h:mm a", zone)}`}
-                        {event.locationName && ` · ${event.locationName}`}
+                        {[eventTimeRange(event, zone), event.locationName].filter(Boolean).join(" · ")}
                       </p>
                       {event.category && (
                         <span

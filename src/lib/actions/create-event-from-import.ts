@@ -20,6 +20,7 @@ export async function createEventFromImport(input: {
   categoryId?: string;
   imageUrl?: string;
   thumbnailUrl?: string;
+  dateOnly?: boolean;
 }) {
   const session = await auth();
   if (!session || session.user.tenantId !== input.tenantId) {
@@ -47,7 +48,8 @@ export async function createEventFromImport(input: {
       title: input.title,
       description: input.description,
       startAt: new Date(input.startAt),
-      endAt: input.endAt ? new Date(input.endAt) : null,
+      endAt: input.endAt && !input.dateOnly ? new Date(input.endAt) : null,
+      dateOnly: input.dateOnly ?? false,
       locationName: input.locationName,
       address: input.address,
       cost: input.cost,

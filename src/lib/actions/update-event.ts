@@ -20,6 +20,7 @@ const updateEventSchema = z.object({
   ticketUrl: z.string().url().optional().or(z.literal("")),
   imageUrl: z.string().optional(),
   thumbnailUrl: z.string().optional(),
+  dateOnly: z.boolean().optional(),
 });
 
 export async function updateEvent(input: z.infer<typeof updateEventSchema>) {
@@ -50,7 +51,8 @@ export async function updateEvent(input: z.infer<typeof updateEventSchema>) {
       title: data.title,
       description: data.description,
       startAt: new Date(data.startAt),
-      endAt: data.endAt ? new Date(data.endAt) : null,
+      endAt: data.endAt && !data.dateOnly ? new Date(data.endAt) : null,
+      dateOnly: data.dateOnly ?? false,
       locationName: data.locationName,
       address: data.address,
       categoryId: data.categoryId || null,

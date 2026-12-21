@@ -5,7 +5,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { submitEvent } from "@/lib/actions/submit-event";
-import { fromZonedInput } from "@/lib/event-time";
+import { fromZonedInput, switchStartInput } from "@/lib/event-time";
+import NoSetTimeToggle from "@/components/NoSetTimeToggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -66,6 +67,7 @@ export default function SubmitEventForm({
   const [uploading, setUploading] = useState(false);
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
   const [thumbnailUploading, setThumbnailUploading] = useState(false);
+  const [dateOnly, setDateOnly] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [extractedFields, setExtractedFields] = useState<string[]>([]);
@@ -77,6 +79,7 @@ export default function SubmitEventForm({
     register,
     handleSubmit,
     setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
@@ -185,10 +188,13 @@ export default function SubmitEventForm({
               filled.push("cost");
             }
             if (data.startAt) {
+              // A flyer with a date but no time comes back as "YYYY-MM-DD".
+              const noTime = !data.startAt.includes("T");
+              setDateOnly(noTime);
               setValue("startAt", data.startAt);
-              filled.push("date & time");
+              filled.push(noTime ? "date" : "date & time");
             }
-            if (data.endAt) {
+            if (data.endAt && data.startAt?.includes("T")) {
               setValue("endAt", data.endAt);
               filled.push("end time");
             }
@@ -217,7 +223,8 @@ export default function SubmitEventForm({
       title: values.title,
       description: values.description,
       startAt: fromZonedInput(values.startAt, zone).toISOString(),
-      endAt: values.endAt ? fromZonedInput(values.endAt, zone).toISOString() : undefined,
+      endAt: values.endAt && !dateOnly ? fromZonedInput(values.endAt, zone).toISOString() : undefined,
+      dateOnly,
       locationName: values.locationName,
       address: values.address,
       categoryId: values.categoryId,
@@ -400,11 +407,11 @@ export default function SubmitEventForm({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="startAt" className={darkMode ? "text-gray-200" : ""}>
-                Start Date & Time *
+                {dateOnly ? "Date *" : "Start Date & Time *"}
               </Label>
               <Input
                 id="startAt"
-                type="datetime-local"
+                type={dateOnly ? "date" : "datetime-local"}
                 {...register("startAt")}
                 className={darkMode ? "border-gray-600 bg-gray-700 text-gray-100" : ""}
               />
@@ -412,18 +419,29 @@ export default function SubmitEventForm({
                 <p className="text-xs text-red-500">{errors.startAt.message}</p>
               )}
             </div>
-            <div className="space-y-1">
-              <Label htmlFor="endAt" className={darkMode ? "text-gray-200" : ""}>
-                End Date & Time
-              </Label>
-              <Input
-                id="endAt"
-                type="datetime-local"
-                {...register("endAt")}
-                className={darkMode ? "border-gray-600 bg-gray-700 text-gray-100" : ""}
-              />
-            </div>
+            {!dateOnly && (
+              <div className="space-y-1">
+                <Label htmlFor="endAt" className={darkMode ? "text-gray-200" : ""}>
+                  End Date & Time
+                </Label>
+                <Input
+                  id="endAt"
+                  type="datetime-local"
+                  {...register("endAt")}
+                  className={darkMode ? "border-gray-600 bg-gray-700 text-gray-100" : ""}
+                />
+              </div>
+            )}
           </div>
+          <NoSetTimeToggle
+            checked={dateOnly}
+            darkMode={darkMode}
+            onChange={(checked) => {
+              setValue("startAt", switchStartInput(getValues("startAt") ?? "", checked));
+              if (checked) setValue("endAt", "");
+              setDateOnly(checked);
+            }}
+          />
 
           <div className={`space-y-3 rounded-lg border p-4 ${darkMode ? "border-gray-600" : ""}`}>
             <Label className={darkMode ? "text-gray-200" : ""}>Repeats</Label>

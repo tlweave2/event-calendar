@@ -18,7 +18,7 @@ import CalendarGrid from "./CalendarGrid";
 import EventModal from "./EventModal";
 import ImageLightbox from "./ImageLightbox";
 import FlyerGallery from "./FlyerGallery";
-import { dayKey, formatInZone, inZone, isUpcoming } from "@/lib/event-time";
+import { dayKey, eventTimeRange, formatEventStart, formatInZone, inZone, isUpcoming } from "@/lib/event-time";
 import { useTimeZone } from "@/lib/time-zone-context";
 
 type ViewMode = "list" | "grid";
@@ -31,6 +31,7 @@ type CalendarEvent = {
   description: string | null;
   startAt: Date;
   endAt: Date | null;
+  dateOnly?: boolean;
   locationName: string | null;
   address: string | null;
   ticketUrl: string | null;
@@ -245,8 +246,7 @@ export default function CalendarView({
                       <div className="min-w-0">
                         <p className={`truncate text-sm font-medium ${darkMode ? "text-gray-100" : "text-gray-900"}`}>{event.title}</p>
                         <p className={`text-xs ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
-                          {formatInZone(event.startAt, "h:mm a", zone)}
-                          {event.locationName && ` · ${event.locationName}`}
+                          {[formatEventStart(event, "h:mm a", zone), event.locationName].filter(Boolean).join(" · ")}
                         </p>
                       </div>
                     </div>
@@ -429,10 +429,7 @@ function EventCard({
                   )}
                 </div>
                 <p className={`mt-0.5 text-sm ${darkMode ? "text-gray-300" : "text-gray-500"}`}>
-                  {formatInZone(event.startAt, "h:mm a", zone)}
-                  {event.endAt &&
-                    ` - ${formatInZone(event.endAt, "h:mm a", zone)}`}
-                  {event.locationName && ` · ${event.locationName}`}
+                  {[eventTimeRange(event, zone), event.locationName].filter(Boolean).join(" · ")}
                 </p>
                 {formatCost(event.cost) && (
                   <p className={`mt-0.5 text-xs ${darkMode ? "text-gray-400" : "text-gray-400"}`}>{formatCost(event.cost)}</p>
@@ -561,7 +558,7 @@ function CompactEventRow({
         )}
       </div>
       <span className={`shrink-0 text-xs ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
-        {formatInZone(event.startAt, "MMM d, h:mm a", zone)}
+        {formatEventStart(event, "MMM d, h:mm a", zone)}
       </span>
     </Tag>
   );
@@ -609,8 +606,8 @@ function ImageEventCard({
           {event.title}
         </h3>
         <p className={`mt-0.5 text-xs ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
-          {formatInZone(event.startAt, "MMM d · h:mm a", zone)}
-          {event.endAt && ` - ${formatInZone(event.endAt, "h:mm a", zone)}`}
+          {formatEventStart(event, "MMM d", zone)}
+          {!event.dateOnly && ` · ${eventTimeRange(event, zone)}`}
         </p>
         {event.locationName && (
           <p className={`text-xs ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
@@ -661,7 +658,7 @@ function MinimalEventRow({
       style={{ borderBottom: `1px solid ${darkMode ? "#1f2937" : "#f3f4f6"}` }}
     >
       <p className={`text-xs ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
-        {formatInZone(event.startAt, "EEEE, MMMM d · h:mm a", zone)}
+        {formatEventStart(event, "EEEE, MMMM d · h:mm a", zone)}
       </p>
       <p className={`text-sm ${darkMode ? "text-gray-200" : "text-gray-800"}`}>
         {event.title}

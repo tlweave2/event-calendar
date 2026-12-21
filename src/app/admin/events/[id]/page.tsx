@@ -2,7 +2,7 @@ import { auth } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import { getEventById, getCategories } from "@/lib/prisma-tenant";
 import { prisma } from "@/lib/prisma";
-import { formatInZone } from "@/lib/event-time";
+import { formatEventStart, formatInZone } from "@/lib/event-time";
 import { getTenantTimeZoneById } from "@/lib/tenant-time-zone";
 import Link from "next/link";
 import Image from "next/image";
@@ -35,6 +35,7 @@ export default async function EventDetailPage({
         select: {
           id: true,
           startAt: true,
+          dateOnly: true,
           seriesIndex: true,
           status: true,
         },
@@ -89,7 +90,7 @@ export default async function EventDetailPage({
             <div>
               <p className="mb-0.5 text-xs uppercase tracking-wide text-gray-400">Start</p>
               <p className="text-gray-700">
-                {formatInZone(event.startAt, "MMM d, yyyy · h:mm a", zone)}
+                {formatEventStart(event, "MMM d, yyyy · h:mm a", zone)}
               </p>
             </div>
 
@@ -202,6 +203,7 @@ function SeriesList({
   siblings: Array<{
     id: string;
     startAt: Date;
+    dateOnly: boolean;
     seriesIndex: number | null;
     status: string;
   }>;
@@ -235,7 +237,7 @@ function SeriesList({
           className={rowClass}
         >
           <span className="text-gray-700">
-            #{sibling.seriesIndex ?? "?"} · {formatInZone(sibling.startAt, "EEE, MMM d, yyyy · h:mm a", zone)}
+            #{sibling.seriesIndex ?? "?"} · {formatEventStart(sibling, "EEE, MMM d, yyyy · h:mm a", zone)}
           </span>
           <StatusBadge status={sibling.status} />
         </Link>
@@ -257,7 +259,7 @@ function SeriesList({
                 className={rowClass}
               >
                 <span className="text-gray-700">
-                  #{sibling.seriesIndex ?? "?"} · {formatInZone(sibling.startAt, "EEE, MMM d, yyyy · h:mm a", zone)}
+                  #{sibling.seriesIndex ?? "?"} · {formatEventStart(sibling, "EEE, MMM d, yyyy · h:mm a", zone)}
                 </span>
                 <StatusBadge status={sibling.status} />
               </Link>

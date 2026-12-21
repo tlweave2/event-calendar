@@ -12,6 +12,7 @@ export async function createEventSeries(input: {
   description?: string;
   startAt: Date;
   endAt?: Date | null;
+  dateOnly?: boolean;
   locationName?: string;
   address?: string;
   categoryId?: string;
@@ -30,7 +31,7 @@ export async function createEventSeries(input: {
   const { rule, occurrences, startAt, endAt, tenantId, zone, status = "PENDING", ...eventData } = input;
 
   const count = Math.min(Math.max(occurrences, 1), 52);
-  const duration = endAt ? endAt.getTime() - startAt.getTime() : null;
+  const duration = endAt && !eventData.dateOnly ? endAt.getTime() - startAt.getTime() : null;
 
   const dates: Date[] = [];
   for (let index = 0; index < count; index++) {
@@ -64,6 +65,7 @@ export async function createEventSeries(input: {
           ticketUrl: eventData.ticketUrl || null,
           imageUrl: eventData.imageUrl ?? null,
           thumbnailUrl: eventData.thumbnailUrl || null,
+          dateOnly: eventData.dateOnly ?? false,
           submitterName: eventData.submitterName ?? null,
           submitterEmail: eventData.submitterEmail ?? null,
           status,

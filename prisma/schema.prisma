@@ -102,6 +102,9 @@ model Event {
   description    String?
   startAt        DateTime
   endAt          DateTime?
+  /// True for events with a date but no set time: startAt is midnight of that
+  /// day in the tenant's zone and endAt is null.
+  dateOnly       Boolean     @default(false)
   locationName   String?     @db.VarChar(255)
   address        String?
   lat            Decimal?    @db.Decimal(10, 7)

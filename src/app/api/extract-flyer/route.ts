@@ -100,6 +100,10 @@ Return ONLY a JSON object, no explanation, no markdown:
   "cost": "price or Free",
   "ticketUrl": "registration or ticket URL"
 }
+Dates and times:
+- "startAt": use "YYYY-MM-DDTHH:MM" when the flyer shows a start time. If it shows a date but no time, use just "YYYY-MM-DD". Never invent a time.
+- "endAt": only when the flyer states an end time ("YYYY-MM-DDTHH:MM"); otherwise "". Never guess an end time or a duration.
+- Leave any other field as "" when the flyer doesn't show it.
 Use ${new Date().getFullYear()} if no year is shown. Return only valid JSON.`,
             },
           ],
@@ -121,8 +125,24 @@ Use ${new Date().getFullYear()} if no year is shown. Return only valid JSON.`,
 
   try {
     const clean = text.replace(/```json|```/g, "").trim();
-    return NextResponse.json(JSON.parse(clean));
+    return NextResponse.json(normalizeTimes(JSON.parse(clean)));
   } catch {
     return NextResponse.json({});
   }
+}
+
+const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Keeps only well-formed times: a start with a date and time, or a date
+ * alone when the flyer gives no time; an end only with a timed start.
+ */
+function normalizeTimes(fields: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...fields };
+  const start = typeof out.startAt === "string" ? out.startAt.trim() : "";
+  const end = typeof out.endAt === "string" ? out.endAt.trim() : "";
+  out.startAt = DATE_TIME.test(start) || DATE_ONLY.test(start) ? start : "";
+  out.endAt = DATE_TIME.test(start) && DATE_TIME.test(end) ? end : "";
+  return out;
 }

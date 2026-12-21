@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { formatInZone } from "@/lib/event-time";
+import { eventTimeRange, formatInZone } from "@/lib/event-time";
 import { useTimeZone } from "@/lib/time-zone-context";
 import { useState } from "react";
 import { formatCost } from "@/lib/format";
@@ -14,6 +14,7 @@ type CalendarEvent = {
   title: string;
   startAt: Date;
   endAt: Date | null;
+  dateOnly?: boolean;
   category: { name: string; color: string | null } | null;
   locationName: string | null;
   address: string | null;
@@ -90,9 +91,12 @@ export default function EventModal({
                 <span>🗓</span>
                 <span>
                   {formatInZone(event.startAt, "EEEE, MMMM d, yyyy", zone)}
-                  <br />
-                  {formatInZone(event.startAt, "h:mm a", zone)}
-                  {event.endAt && ` – ${formatInZone(event.endAt, "h:mm a", zone)}`}
+                  {!event.dateOnly && (
+                    <>
+                      <br />
+                      {eventTimeRange(event, zone)}
+                    </>
+                  )}
                 </span>
               </div>
 

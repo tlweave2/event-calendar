@@ -1,6 +1,8 @@
 import { getTenantBySlug } from "@/lib/tenant";
 import { getEventById } from "@/lib/prisma-tenant";
 import { notFound } from "next/navigation";
+import { icalDate, icalDateOnlyEnd } from "@/lib/event-time";
+import { getTenantTimeZone } from "@/lib/tenant-time-zone";
 
 function formatICalDate(date: Date): string {
   return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -24,6 +26,7 @@ export async function GET(
 
   const event = await getEventById(tenant.id, id);
   if (!event) return notFound();
+  const zone = await getTenantTimeZone(tenant);
 
   const baseUrl = process.env.NEXTAUTH_URL ?? "https://www.useventful.com";
   const url = `${baseUrl}/embed/${slug}/event/${id}`;
@@ -40,8 +43,10 @@ export async function GET(
     "BEGIN:VEVENT",
     `UID:${event.id}@eventful`,
     `DTSTAMP:${formatICalDate(new Date())}`,
-    `DTSTART:${formatICalDate(new Date(event.startAt))}`,
-    `DTEND:${formatICalDate(end)}`,
+    // An event with no set time is exported as a date with no time.
+    ...(event.dateOnly
+      ? [`DTSTART;VALUE=DATE:${icalDate(event.startAt, zone)}`, `DTEND;VALUE=DATE:${icalDateOnlyEnd(event, zone)}`]
+      : [`DTSTART:${formatICalDate(new Date(event.startAt))}`, `DTEND:${formatICalDate(end)}`]),
     `SUMMARY:${escapeICalText(event.title)}`,
     event.description ? `DESCRIPTION:${escapeICalText(event.description)}` : null,
     event.locationName

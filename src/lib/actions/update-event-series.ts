@@ -21,6 +21,7 @@ const schema = z.object({
   ticketUrl: z.string().url().optional().or(z.literal("")),
   imageUrl: z.string().optional(),
   thumbnailUrl: z.string().optional(),
+  dateOnly: z.boolean().optional(),
 });
 
 export async function updateEventSeries(input: z.infer<typeof schema>) {
@@ -55,12 +56,15 @@ export async function updateEventSeries(input: z.infer<typeof schema>) {
     ticketUrl: data.ticketUrl || null,
     imageUrl: data.imageUrl ?? null,
     thumbnailUrl: data.thumbnailUrl || null,
+    dateOnly: data.dateOnly ?? false,
+    // Events with no set time have no end, in the whole series when it applies.
+    ...(data.dateOnly ? { endAt: null } : {}),
   };
 
   const thisInstanceData = {
     ...sharedData,
     startAt: new Date(data.startAt),
-    endAt: data.endAt ? new Date(data.endAt) : null,
+    endAt: data.endAt && !data.dateOnly ? new Date(data.endAt) : null,
   };
 
   if (scope === "one" || !event.seriesId || event.seriesIndex === null) {
