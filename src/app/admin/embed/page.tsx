@@ -2,6 +2,8 @@ import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import EmbedEditorClient from "./EmbedEditorClient";
+import ShareLinks from "./ShareLinks";
+import { shortCalendarUrl } from "@/lib/short-link";
 
 export default async function EmbedPage() {
   const session = await auth();
@@ -39,6 +41,11 @@ export default async function EmbedPage() {
           Customize how your calendar looks when embedded, then copy the code snippet to your website.
         </p>
       </div>
+
+      <ShareLinks
+        calendarUrl={shortCalendarUrl(baseUrl, tenant.slug)}
+        submitUrl={shortCalendarUrl(baseUrl, tenant.slug, "submit")}
+      />
 
       <EmbedEditorClient
         tenantId={tenant.id}

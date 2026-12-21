@@ -155,7 +155,7 @@ export default function BrandingForm({ tenant }: {
             className="max-w-48"
           />
         </div>
-        <p className="text-xs text-gray-400">Changing this will break existing embed links.</p>
+        <p className="text-xs text-gray-400">Changing this will break existing embed and share links.</p>
       </div>
 
       <div className="flex gap-6">
