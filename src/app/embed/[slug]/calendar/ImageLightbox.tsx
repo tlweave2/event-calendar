@@ -39,10 +39,16 @@ export default function ImageLightbox({
         <a
           href={downloadHref}
           download
-          className="absolute left-4 top-4 rounded bg-white/90 px-3 py-1.5 text-sm font-medium text-gray-900 shadow hover:bg-white"
+          aria-label="Download flyer"
+          title="Download flyer"
+          className="absolute left-4 top-5 text-white opacity-60 hover:opacity-100"
           onClick={(e) => e.stopPropagation()}
         >
-          Download flyer
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 3v12" />
+            <path d="m7 10 5 5 5-5" />
+            <path d="M5 21h14" />
+          </svg>
         </a>
       )}
       <img

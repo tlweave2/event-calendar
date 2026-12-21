@@ -130,11 +130,11 @@ export default async function EventPage({ params, searchParams }: Props) {
               style={{ maxHeight: "500px" }}
             />
             {flyerDownloadHref(slug, id) && (
-              <div className={`border-t px-4 py-2 text-right ${darkMode ? "border-gray-700" : "border-gray-200"}`}>
+              <div className="px-4 py-1.5 text-right">
                 <a
                   href={flyerDownloadHref(slug, id)!}
                   download
-                  className={`text-sm font-medium hover:underline ${darkMode ? "text-gray-200" : "text-gray-700"}`}
+                  className={`text-xs hover:underline ${darkMode ? "text-gray-400" : "text-gray-500"}`}
                 >
                   Download flyer
                 </a>
