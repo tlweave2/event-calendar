@@ -5,6 +5,8 @@ import { flyerDownloadHref, flyerFilename } from "./flyer-download";
 test("names the file after the event", () => {
   assert.equal(flyerFilename("Winter Swing Dance!", "image/jpeg"), "winter-swing-dance-flyer.jpg");
   assert.equal(flyerFilename("Café & Crêpes", "image/png"), "cafe-crepes-flyer.png");
+  assert.equal(flyerFilename("Billy Reno at One Night Stan’s", "image/jpeg"), "billy-reno-at-one-night-stans-flyer.jpg");
+  assert.equal(flyerFilename("Joe's Diner", "image/jpeg"), "joes-diner-flyer.jpg");
 });
 
 test("falls back when the title has no usable characters", () => {
