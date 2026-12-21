@@ -82,6 +82,7 @@ export default async function FlyersPage({
         <TimeZoneProvider zone={zone}>
           <FlyerGrid
             events={flyerEvents}
+            tenantSlug={slug}
             primaryColor={tenant.primaryColor}
             darkMode={darkMode}
           />

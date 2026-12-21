@@ -6,10 +6,13 @@ export default function ImageLightbox({
   src,
   alt,
   onClose,
+  downloadHref,
 }: {
   src: string;
   alt: string;
   onClose: () => void;
+  /** Where to download the full flyer; no button when null or missing. */
+  downloadHref?: string | null;
 }) {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -32,6 +35,22 @@ export default function ImageLightbox({
       >
         ×
       </button>
+      {downloadHref && (
+        <a
+          href={downloadHref}
+          download
+          aria-label="Download flyer"
+          title="Download flyer"
+          className="absolute left-4 top-5 text-white opacity-60 hover:opacity-100"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 3v12" />
+            <path d="m7 10 5 5 5-5" />
+            <path d="M5 21h14" />
+          </svg>
+        </a>
+      )}
       <img
         src={src}
         alt={alt}

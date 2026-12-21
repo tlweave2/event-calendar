@@ -9,6 +9,7 @@ import { getGoogleCalendarEvents } from "@/lib/google-calendar";
 import { recordPageView } from "@/lib/page-views";
 import LinkifiedText from "@/components/LinkifiedText";
 import { formatCost } from "@/lib/format";
+import { flyerDownloadHref } from "@/lib/flyer-download";
 
 async function resolveEvent(tenantId: string, icsUrl: string | null | undefined, id: string) {
   if (id.startsWith("gcal_")) {
@@ -128,6 +129,17 @@ export default async function EventPage({ params, searchParams }: Props) {
               className="w-full object-contain"
               style={{ maxHeight: "500px" }}
             />
+            {flyerDownloadHref(slug, id) && (
+              <div className="px-4 py-1.5 text-right">
+                <a
+                  href={flyerDownloadHref(slug, id)!}
+                  download
+                  className={`text-xs hover:underline ${darkMode ? "text-gray-400" : "text-gray-500"}`}
+                >
+                  Download flyer
+                </a>
+              </div>
+            )}
           </div>
         )}
 
