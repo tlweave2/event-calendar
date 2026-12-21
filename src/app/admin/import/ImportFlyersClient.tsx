@@ -141,7 +141,12 @@ export default function ImportFlyersClient({
 
         if (!extractRes.ok) {
           const body = (await extractRes.json().catch(() => ({}))) as { error?: string };
-          updateCard(card.id, { status: "error", error: body.error ?? "AI extraction failed" });
+          // The flyer is uploaded, so open a blank card to fill in by hand.
+          updateCard(card.id, {
+            status: "done",
+            extracted: {},
+            error: `${body.error ?? "Couldn't read this flyer."} Fill in the details by hand.`,
+          });
           continue;
         }
 
@@ -150,7 +155,11 @@ export default function ImportFlyersClient({
         };
         updateCard(card.id, { status: "done", extracted, extractionId });
       } catch {
-        updateCard(card.id, { status: "error", error: "AI extraction failed" });
+        updateCard(card.id, {
+          status: "done",
+          extracted: {},
+          error: "Couldn't read this flyer. Fill in the details by hand.",
+        });
       }
     }
   }, []);
@@ -189,7 +198,7 @@ export default function ImportFlyersClient({
         thumbnailUrl: card.thumbnailUrl,
         extractionId: card.extractionId,
       });
-      updateCard(card.id, { saved: true, status: "done" });
+      updateCard(card.id, { saved: true, status: "done", error: undefined });
     } catch {
       updateCard(card.id, { status: "error", error: "Failed to save" });
     }
