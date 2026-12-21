@@ -1,6 +1,7 @@
 import { parseICS, expandEvents, parseCalendarTimeZone } from "@/lib/ics-parser";
 import type { EventWithCategory } from "@/lib/prisma-tenant";
 import { safeFetch } from "@/lib/safe-fetch";
+import { feedDateOnlyLastDay } from "@/lib/event-time";
 
 const EXPANSION_MONTHS = 12;
 const REVALIDATE_SECONDS = 600;
@@ -73,7 +74,7 @@ export async function getGoogleCalendarEvents(
       title: ev.summary?.trim() || "Untitled event",
       description: ev.description,
       startAt: ev.start,
-      endAt: ev.dateOnly ? null : ev.end,
+      endAt: ev.dateOnly ? feedDateOnlyLastDay(ev.start, ev.end) : ev.end,
       dateOnly: ev.dateOnly,
       locationName: ev.location,
       address: null,

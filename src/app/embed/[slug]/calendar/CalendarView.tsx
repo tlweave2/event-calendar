@@ -607,7 +607,7 @@ function ImageEventCard({
         </h3>
         <p className={`mt-0.5 text-xs ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
           {formatEventStart(event, "MMM d", zone)}
-          {!event.dateOnly && ` · ${eventTimeRange(event, zone)}`}
+          {eventTimeRange(event, zone) && ` · ${eventTimeRange(event, zone)}`}
         </p>
         {event.locationName && (
           <p className={`text-xs ${darkMode ? "text-gray-500" : "text-gray-400"}`}>

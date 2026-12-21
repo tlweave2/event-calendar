@@ -18,6 +18,7 @@ import {
   icalDate,
   icalDateOnlyEnd,
   toZonedDateInput,
+  feedDateOnlyLastDay,
 } from "./event-time";
 
 // The test script runs with TZ=UTC, so these also prove the zone argument,
@@ -181,4 +182,23 @@ test("an event with no set time stays upcoming through the end of its day", () =
 test("calendar exports use the local day with an exclusive next-day end", () => {
   assert.equal(icalDate(dateOnlyJan10.startAt, NY), "20270110");
   assert.equal(icalDateOnlyEnd(dateOnlyJan10, NY), "20270111");
+});
+
+// Google Calendar all-day events arrive as noon UTC with an exclusive DTEND.
+const noonUtc = (d: string) => new Date(`${d}T12:00:00Z`);
+
+test("a one-day all-day feed event has no end", () => {
+  assert.equal(feedDateOnlyLastDay(noonUtc("2027-06-10"), noonUtc("2027-06-11")), null);
+  assert.equal(feedDateOnlyLastDay(noonUtc("2027-06-10"), null), null);
+});
+
+test("a multi-day all-day feed event keeps its last day and stays upcoming through it", () => {
+  const start = noonUtc("2027-06-10");
+  const fair = { startAt: start, endAt: feedDateOnlyLastDay(start, noonUtc("2027-06-13")), dateOnly: true };
+  assert.equal(fair.endAt?.toISOString(), "2027-06-12T12:00:00.000Z");
+  assert.equal(isUpcoming(fair, new Date("2027-06-11T18:00:00Z"), NY), true);
+  assert.equal(isUpcoming(fair, new Date("2027-06-12T23:00:00Z"), NY), true);
+  assert.equal(isUpcoming(fair, new Date("2027-06-13T05:00:00Z"), NY), false);
+  assert.equal(eventTimeRange(fair, NY), "Through Jun 12");
+  assert.equal(icalDateOnlyEnd(fair, NY), "20270613");
 });

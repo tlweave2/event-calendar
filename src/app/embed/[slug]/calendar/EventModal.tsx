@@ -91,7 +91,7 @@ export default function EventModal({
                 <span>🗓</span>
                 <span>
                   {formatInZone(event.startAt, "EEEE, MMMM d, yyyy", zone)}
-                  {!event.dateOnly && (
+                  {eventTimeRange(event, zone) && (
                     <>
                       <br />
                       {eventTimeRange(event, zone)}

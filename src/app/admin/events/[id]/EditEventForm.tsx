@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -213,9 +214,12 @@ export default function EditEventForm({
       <NoSetTimeToggle
         checked={dateOnly}
         onChange={(checked) => {
-          setValue("startAt", switchStartInput(getValues("startAt") ?? "", checked));
+          const next = switchStartInput(getValues("startAt") ?? "", checked);
+          // Change the input's type first: a browser drops a value that
+          // doesn't fit the input's current type (date vs datetime-local).
+          flushSync(() => setDateOnly(checked));
+          setValue("startAt", next);
           if (checked) setValue("endAt", "");
-          setDateOnly(checked);
         }}
       />
 

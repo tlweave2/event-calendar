@@ -61,12 +61,13 @@ export function dayLabel(date: DateInput, zone?: string): string {
 /**
  * True while an event has not finished yet. An event with an end time stays
  * listed until that time; one without an end time stays listed until the end
- * of the day it starts on, in the given zone, as does an event with no set
- * time.
+ * of the day it starts on, in the given zone. An event with no set time
+ * stays listed until the end of its last day (endAt, when it spans several
+ * days, else startAt).
  */
 export function isUpcoming(event: Timed, now: Date = new Date(), zone?: string): boolean {
   if (event.dateOnly) {
-    return endOfDay(new Date(event.startAt), inZone(zone)).getTime() >= now.getTime();
+    return endOfDay(new Date(event.endAt ?? event.startAt), inZone(zone)).getTime() >= now.getTime();
   }
   if (event.endAt) return new Date(event.endAt).getTime() > now.getTime();
   return endOfDay(new Date(event.startAt), inZone(zone)).getTime() >= now.getTime();
@@ -135,11 +136,16 @@ export function formatEventStart(
 }
 
 /**
- * The time part of an event: "7:00 PM", "7:00 PM – 9:00 PM", or "" for an
- * event with no set time.
+ * The time part of an event: "7:00 PM", "7:00 PM – 9:00 PM", or for an event
+ * with no set time "" (one day) or "Through Jun 12" (several days).
  */
 export function eventTimeRange(event: Timed, zone?: string): string {
-  if (event.dateOnly) return "";
+  if (event.dateOnly) {
+    if (event.endAt && dayKey(event.endAt, zone) !== dayKey(event.startAt, zone)) {
+      return `Through ${formatInZone(event.endAt, "MMM d", zone)}`;
+    }
+    return "";
+  }
   const start = formatInZone(event.startAt, "h:mm a", zone);
   return event.endAt ? `${start} – ${formatInZone(event.endAt, "h:mm a", zone)}` : start;
 }
@@ -150,11 +156,24 @@ export function icalDate(date: DateInput, zone?: string): string {
 }
 
 /**
- * The day after an event's day ("20261220"): iCalendar and Google Calendar
- * need an exclusive end for an event that has a date but no time.
+ * The day after an event's last day ("20261220"): iCalendar and Google
+ * Calendar need an exclusive end for an event that has a date but no time.
  */
-export function icalDateOnlyEnd(event: { startAt: DateInput }, zone?: string): string {
-  return icalDate(addDays(new Date(event.startAt), 1, inZone(zone)), zone);
+export function icalDateOnlyEnd(
+  event: { startAt: DateInput; endAt?: DateInput | null },
+  zone?: string,
+): string {
+  return icalDate(addDays(new Date(event.endAt ?? event.startAt), 1, inZone(zone)), zone);
+}
+
+/**
+ * The last day of a date-only calendar feed event, from its exclusive end
+ * (iCalendar's DTEND is the day after the last day): null for a one-day event.
+ */
+export function feedDateOnlyLastDay(start: Date, exclusiveEnd: Date | null): Date | null {
+  if (!exclusiveEnd) return null;
+  const lastDay = new Date(exclusiveEnd.getTime() - 86_400_000);
+  return lastDay.getTime() - start.getTime() >= 43_200_000 ? lastDay : null;
 }
 
 /**

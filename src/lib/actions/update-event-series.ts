@@ -6,6 +6,8 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { DEMO_LOCK_MESSAGE, isDemoTenant } from "@/lib/demo-guard";
 import { deliverWebhook } from "@/lib/webhook";
+import { dayKey, formatInZone, fromZonedInput } from "@/lib/event-time";
+import { getTenantTimeZoneById } from "@/lib/tenant-time-zone";
 
 const schema = z.object({
   eventId: z.string().uuid(),
@@ -72,6 +74,40 @@ export async function updateEventSeries(input: z.infer<typeof schema>) {
       where: { id: eventId },
       data: thisInstanceData,
     });
+  } else if (event.dateOnly && !data.dateOnly) {
+    // The series is getting a set time again. The following events are stored
+    // at midnight, so give each one the edited event's time of day (and
+    // length) on its own date, in the organization's zone.
+    const zone = await getTenantTimeZoneById(session.user.tenantId);
+    const following = await prisma.event.findMany({
+      where: {
+        seriesId: event.seriesId,
+        seriesIndex: { gt: event.seriesIndex },
+        tenantId: session.user.tenantId,
+      },
+      select: { id: true, startAt: true },
+    });
+    const timeOfDay = formatInZone(thisInstanceData.startAt, "HH:mm", zone);
+    const duration = thisInstanceData.endAt
+      ? thisInstanceData.endAt.getTime() - thisInstanceData.startAt.getTime()
+      : null;
+    await prisma.$transaction([
+      prisma.event.update({
+        where: { id: eventId },
+        data: thisInstanceData,
+      }),
+      ...following.map((f) => {
+        const startAt = fromZonedInput(`${dayKey(f.startAt, zone)}T${timeOfDay}`, zone);
+        return prisma.event.update({
+          where: { id: f.id },
+          data: {
+            ...sharedData,
+            startAt,
+            endAt: duration !== null ? new Date(startAt.getTime() + duration) : null,
+          },
+        });
+      }),
+    ]);
   } else {
     await prisma.$transaction([
       prisma.event.update({
