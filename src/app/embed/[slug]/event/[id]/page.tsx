@@ -129,17 +129,6 @@ export default async function EventPage({ params, searchParams }: Props) {
               className="w-full object-contain"
               style={{ maxHeight: "500px" }}
             />
-            {flyerDownloadHref(slug, id) && (
-              <div className="px-4 py-1.5 text-right">
-                <a
-                  href={flyerDownloadHref(slug, id)!}
-                  download
-                  className={`text-xs hover:underline ${darkMode ? "text-gray-400" : "text-gray-500"}`}
-                >
-                  Download flyer
-                </a>
-              </div>
-            )}
           </div>
         )}
 
@@ -273,7 +262,12 @@ export default async function EventPage({ params, searchParams }: Props) {
               >
                 Share this event
               </p>
-              <ShareButtons url={eventUrl} title={event.title} darkMode={darkMode} />
+              <ShareButtons
+                url={eventUrl}
+                title={event.title}
+                darkMode={darkMode}
+                flyerHref={event.imageUrl ? flyerDownloadHref(slug, id) : null}
+              />
             </div>
           </div>
         </div>
@@ -292,10 +286,13 @@ function ShareButtons({
   url,
   title,
   darkMode = false,
+  flyerHref,
 }: {
   url: string;
   title: string;
   darkMode?: boolean;
+  /** Download link for the event's flyer, when it has one. */
+  flyerHref?: string | null;
 }) {
   const btnClass = darkMode
     ? "rounded-md border border-gray-600 px-3 py-1.5 text-xs font-medium text-gray-300 hover:bg-gray-700"
@@ -327,6 +324,11 @@ function ShareButtons({
       >
         WhatsApp
       </a>
+      {flyerHref && (
+        <a href={flyerHref} download className={btnClass}>
+          Download flyer
+        </a>
+      )}
     </div>
   );
 }
