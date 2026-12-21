@@ -33,6 +33,7 @@ export default async function FlyersPage({
       id: e.id,
       title: e.title,
       startAt: e.startAt,
+      dateOnly: e.dateOnly,
       imageUrl: e.imageUrl!,
       locationName: e.locationName,
       category: e.category,

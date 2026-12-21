@@ -23,6 +23,7 @@ type CalendarEvent = {
   title: string;
   startAt: Date;
   endAt: Date | null;
+  dateOnly?: boolean;
   category: Category | null;
   locationName: string | null;
   address: string | null;
@@ -293,7 +294,7 @@ export default function CalendarGrid({
                         title={pastTitle(event)}
                         style={{ backgroundColor: event.category?.color ?? accent }}
                       >
-                        {formatInZone(event.startAt, "h:mma", zone)} {event.title}
+                        {event.dateOnly ? event.title : `${formatInZone(event.startAt, "h:mma", zone)} ${event.title}`}
                       </button>
                     ))}
                     {dayEvents.length > 3 && (

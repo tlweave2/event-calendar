@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { moderateEvent } from "@/lib/actions/moderate-event";
 import { Button } from "@/components/ui/button";
-import { formatInZone } from "@/lib/event-time";
+import { formatEventStart, formatInZone } from "@/lib/event-time";
 import { useTimeZone } from "@/lib/time-zone-context";
 
 type Event = {
   id: string;
   title: string;
   startAt: Date;
+  dateOnly?: boolean;
   locationName: string | null;
   submitterName: string | null;
   submitterEmail: string | null;
@@ -59,9 +60,9 @@ export default function QueueRow({ event }: { event: Event }) {
             {event.title}
           </button>
           <p className="mt-0.5 text-sm text-gray-600">
-            {formatInZone(start, "h:mm a", zone)}
-            {event.locationName && ` · ${event.locationName}`}
-            {event.category && ` · ${event.category.name}`}
+            {[formatEventStart(event, "h:mm a", zone), event.locationName, event.category?.name]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
           <p className="mt-1 text-xs text-gray-500">
             From {event.submitterName || "unknown"}

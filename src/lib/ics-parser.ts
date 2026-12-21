@@ -10,6 +10,8 @@ export type ParsedEvent = {
   url: string | null;
   start: Date;
   end: Date | null;
+  /** DTSTART was a date with no time (an all-day event in Google Calendar). */
+  dateOnly: boolean;
   rrule: RRule | null;
   exdates: Set<string>;
 };
@@ -144,6 +146,7 @@ export function parseICS(raw: string): ParsedEvent[] {
       url: null,
       start: undefined,
       end: null,
+      dateOnly: false,
       rrule: null,
       exdates: new Set(),
     };
@@ -164,7 +167,10 @@ export function parseICS(raw: string): ParsedEvent[] {
         case "DESCRIPTION":  ev.description = stripHtml(unescape(rawVal)) || null; break;
         case "LOCATION":     ev.location = unescape(rawVal) || null; break;
         case "URL":          ev.url = rawVal || null; break;
-        case "DTSTART":      ev.start = parseDate(rawVal, tzid) ?? undefined; break;
+        case "DTSTART":
+          ev.start = parseDate(rawVal, tzid) ?? undefined;
+          ev.dateOnly = /^\d{8}$/.test(rawVal);
+          break;
         case "DTEND":        ev.end = parseDate(rawVal, tzid); break;
         case "RRULE":        ev.rrule = parseRRule(rawVal); break;
         case "EXDATE":

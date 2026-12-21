@@ -13,7 +13,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { createEventFromImport } from "@/lib/actions/create-event-from-import";
-import { fromZonedInput } from "@/lib/event-time";
+import { fromZonedInput, switchStartInput } from "@/lib/event-time";
+import NoSetTimeToggle from "@/components/NoSetTimeToggle";
 import { useTimeZone } from "@/lib/time-zone-context";
 import ImageUploadField from "@/components/ImageUploadField";
 
@@ -157,8 +158,12 @@ export default function ImportFlyersClient({
     [handleFiles]
   );
 
+  /** A start with a date but no time ("2027-01-10") means the event has no set time. */
+  const isDateOnly = (card: FlyerCard) => !!card.extracted?.startAt && !card.extracted.startAt.includes("T");
+
   const saveCard = async (card: FlyerCard) => {
     if (!card.extracted?.title || !card.extracted?.startAt) return;
+    const dateOnly = isDateOnly(card);
     updateCard(card.id, { status: "uploading" });
 
     try {
@@ -168,7 +173,8 @@ export default function ImportFlyersClient({
         description: card.extracted.description,
         // The flyer's times are wall-clock times in the organization's zone.
         startAt: fromZonedInput(card.extracted.startAt, zone).toISOString(),
-        endAt: card.extracted.endAt ? fromZonedInput(card.extracted.endAt, zone).toISOString() : undefined,
+        endAt: card.extracted.endAt && !dateOnly ? fromZonedInput(card.extracted.endAt, zone).toISOString() : undefined,
+        dateOnly,
         locationName: card.extracted.locationName,
         address: card.extracted.address,
         cost: card.extracted.cost,
@@ -289,24 +295,33 @@ export default function ImportFlyersClient({
 
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
-                      <Label className="text-xs">Start *</Label>
+                      <Label className="text-xs">{isDateOnly(card) ? "Date *" : "Start *"}</Label>
                       <Input
-                        type="datetime-local"
+                        type={isDateOnly(card) ? "date" : "datetime-local"}
                         value={card.extracted.startAt ?? ""}
                         onChange={(e) => updateExtracted(card.id, "startAt", e.target.value)}
                         className="h-8 text-xs"
                       />
                     </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs">End</Label>
-                      <Input
-                        type="datetime-local"
-                        value={card.extracted.endAt ?? ""}
-                        onChange={(e) => updateExtracted(card.id, "endAt", e.target.value)}
-                        className="h-8 text-xs"
-                      />
-                    </div>
+                    {!isDateOnly(card) && (
+                      <div className="space-y-1">
+                        <Label className="text-xs">End</Label>
+                        <Input
+                          type="datetime-local"
+                          value={card.extracted.endAt ?? ""}
+                          onChange={(e) => updateExtracted(card.id, "endAt", e.target.value)}
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                    )}
                   </div>
+                  <NoSetTimeToggle
+                    checked={isDateOnly(card)}
+                    onChange={(checked) => {
+                      updateExtracted(card.id, "startAt", switchStartInput(card.extracted?.startAt ?? "", checked));
+                      if (checked) updateExtracted(card.id, "endAt", "");
+                    }}
+                  />
 
                   <div className="space-y-1">
                     <Label className="text-xs">Venue</Label>

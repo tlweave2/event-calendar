@@ -7,7 +7,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { createEventFromImport } from "@/lib/actions/create-event-from-import";
-import { fromZonedInput } from "@/lib/event-time";
+import { fromZonedInput, switchStartInput } from "@/lib/event-time";
+import NoSetTimeToggle from "@/components/NoSetTimeToggle";
 import { useTimeZone } from "@/lib/time-zone-context";
 import ImageUploadField from "@/components/ImageUploadField";
 import { Button } from "@/components/ui/button";
@@ -52,11 +53,13 @@ export default function CreateEventForm({
   const [preview, setPreview] = useState<string | null>(null);
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
   const [thumbnailUploading, setThumbnailUploading] = useState(false);
+  const [dateOnly, setDateOnly] = useState(false);
 
   const {
     register,
     handleSubmit,
     setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
@@ -105,7 +108,8 @@ export default function CreateEventForm({
         title: values.title,
         description: values.description,
         startAt: fromZonedInput(values.startAt, zone).toISOString(),
-        endAt: values.endAt ? fromZonedInput(values.endAt, zone).toISOString() : undefined,
+        endAt: values.endAt && !dateOnly ? fromZonedInput(values.endAt, zone).toISOString() : undefined,
+        dateOnly,
         locationName: values.locationName,
         address: values.address,
         categoryId: values.categoryId || undefined,
@@ -148,17 +152,27 @@ export default function CreateEventForm({
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1">
-          <Label htmlFor="startAt">Start Date & Time *</Label>
-          <Input id="startAt" type="datetime-local" {...register("startAt")} />
+          <Label htmlFor="startAt">{dateOnly ? "Date *" : "Start Date & Time *"}</Label>
+          <Input id="startAt" type={dateOnly ? "date" : "datetime-local"} {...register("startAt")} />
           {errors.startAt && (
             <p className="text-xs text-red-500">{errors.startAt.message}</p>
           )}
         </div>
-        <div className="space-y-1">
-          <Label htmlFor="endAt">End Date & Time</Label>
-          <Input id="endAt" type="datetime-local" {...register("endAt")} />
-        </div>
+        {!dateOnly && (
+          <div className="space-y-1">
+            <Label htmlFor="endAt">End Date & Time</Label>
+            <Input id="endAt" type="datetime-local" {...register("endAt")} />
+          </div>
+        )}
       </div>
+      <NoSetTimeToggle
+        checked={dateOnly}
+        onChange={(checked) => {
+          setValue("startAt", switchStartInput(getValues("startAt") ?? "", checked));
+          if (checked) setValue("endAt", "");
+          setDateOnly(checked);
+        }}
+      />
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1">

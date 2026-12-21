@@ -7,10 +7,10 @@
  * runtime's local time zone is used.
  */
 import { TZDate, tz } from "@date-fns/tz";
-import { endOfDay, format, isToday, isTomorrow } from "date-fns";
+import { addDays, endOfDay, format, isToday, isTomorrow } from "date-fns";
 
 type DateInput = Date | string | number;
-type Timed = { startAt: DateInput; endAt: DateInput | null };
+type Timed = { startAt: DateInput; endAt: DateInput | null; dateOnly?: boolean | null };
 
 /** Returns the zone if the runtime recognizes it, otherwise undefined. */
 export function validTimeZone(zone: string | null | undefined): string | undefined {
@@ -61,9 +61,13 @@ export function dayLabel(date: DateInput, zone?: string): string {
 /**
  * True while an event has not finished yet. An event with an end time stays
  * listed until that time; one without an end time stays listed until the end
- * of the day it starts on, in the given zone.
+ * of the day it starts on, in the given zone, as does an event with no set
+ * time.
  */
 export function isUpcoming(event: Timed, now: Date = new Date(), zone?: string): boolean {
+  if (event.dateOnly) {
+    return endOfDay(new Date(event.startAt), inZone(zone)).getTime() >= now.getTime();
+  }
   if (event.endAt) return new Date(event.endAt).getTime() > now.getTime();
   return endOfDay(new Date(event.startAt), inZone(zone)).getTime() >= now.getTime();
 }
@@ -93,16 +97,73 @@ export function toZonedInput(date: DateInput | null | undefined, zone?: string):
   return date ? formatInZone(date, INPUT_PATTERN, zone) : "";
 }
 
+/** A date as a date input value ("2026-12-19") in the given zone. */
+export function toZonedDateInput(date: DateInput | null | undefined, zone?: string): string {
+  return date ? formatInZone(date, "yyyy-MM-dd", zone) : "";
+}
+
 /**
  * Reads a datetime-local value ("2026-12-19T20:30") as a wall-clock time in
- * the given zone and returns the instant. Without a zone it is read in the
- * runtime's local zone. A value that already carries an offset or "Z" is
- * returned as that instant.
+ * the given zone and returns the instant. A date-only value ("2026-12-19")
+ * means midnight that day. Without a zone it is read in the runtime's local
+ * zone. A value that already carries an offset or "Z" is returned as that
+ * instant.
  */
 export function fromZonedInput(value: string, zone?: string): Date {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim());
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(value.trim());
   if (!m) return new Date(value);
   const [y, mo, d, h, mi, sec] = m.slice(1).map((n) => Number(n ?? 0));
   if (!zone) return new Date(y, mo - 1, d, h, mi, sec);
   return new Date(new TZDate(y, mo - 1, d, h, mi, sec, zone).getTime());
+}
+
+/** Removes the time-of-day part from a date-fns pattern, e.g. "MMM d · h:mm a" → "MMM d". */
+export function withoutTime(pattern: string): string {
+  return pattern.replace(/\s*[·,@-]?\s*h:mm\s*a/g, "").trim();
+}
+
+/**
+ * Formats an event's start with the given pattern, leaving out the time for
+ * events with no set time.
+ */
+export function formatEventStart(
+  event: { startAt: DateInput; dateOnly?: boolean | null },
+  pattern: string,
+  zone?: string,
+): string {
+  return formatInZone(event.startAt, event.dateOnly ? withoutTime(pattern) : pattern, zone);
+}
+
+/**
+ * The time part of an event: "7:00 PM", "7:00 PM – 9:00 PM", or "" for an
+ * event with no set time.
+ */
+export function eventTimeRange(event: Timed, zone?: string): string {
+  if (event.dateOnly) return "";
+  const start = formatInZone(event.startAt, "h:mm a", zone);
+  return event.endAt ? `${start} – ${formatInZone(event.endAt, "h:mm a", zone)}` : start;
+}
+
+/** "20261219": an event's local day as an iCalendar / Google Calendar date. */
+export function icalDate(date: DateInput, zone?: string): string {
+  return formatInZone(date, "yyyyMMdd", zone);
+}
+
+/**
+ * The day after an event's day ("20261220"): iCalendar and Google Calendar
+ * need an exclusive end for an event that has a date but no time.
+ */
+export function icalDateOnlyEnd(event: { startAt: DateInput }, zone?: string): string {
+  return icalDate(addDays(new Date(event.startAt), 1, inZone(zone)), zone);
+}
+
+/**
+ * Converts a start field's value when "No set time" is switched: a
+ * datetime-local value keeps just its date, and a date gets a noon
+ * placeholder time for the user to change.
+ */
+export function switchStartInput(value: string, dateOnly: boolean): string {
+  const date = value.slice(0, 10);
+  if (!date) return "";
+  return dateOnly ? date : `${date}T12:00`;
 }

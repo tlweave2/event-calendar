@@ -12,6 +12,12 @@ import {
   pickTimeZone,
   validTimeZone,
   withoutLongPastEvents,
+  withoutTime,
+  formatEventStart,
+  eventTimeRange,
+  icalDate,
+  icalDateOnlyEnd,
+  toZonedDateInput,
 } from "./event-time";
 
 // The test script runs with TZ=UTC, so these also prove the zone argument,
@@ -142,4 +148,37 @@ test("weekly repeats in the organization's zone keep their local time across day
   const first = fromZonedInput("2026-10-30T20:30", "America/New_York"); // EDT
   const next = addWeeks(first, 1, inZone("America/New_York")); // after clocks go back
   assert.equal(formatInZone(next, "MMM d h:mm a", "America/New_York"), "Nov 6 8:30 PM");
+});
+
+// An event with a date but no set time, Sat Jan 10, 2027 in New York: midnight local is 05:00 UTC.
+const dateOnlyJan10 = { startAt: fromZonedInput("2027-01-10", NY), endAt: null, dateOnly: true };
+
+test("fromZonedInput reads a date-only value as midnight in the zone", () => {
+  assert.equal(dateOnlyJan10.startAt.toISOString(), "2027-01-10T05:00:00.000Z");
+  assert.equal(toZonedDateInput(dateOnlyJan10.startAt, NY), "2027-01-10");
+});
+
+test("withoutTime strips the time from display patterns", () => {
+  assert.equal(withoutTime("MMM d · h:mm a"), "MMM d");
+  assert.equal(withoutTime("MMM d, h:mm a"), "MMM d");
+  assert.equal(withoutTime("EEEE, MMMM d · h:mm a"), "EEEE, MMMM d");
+  assert.equal(withoutTime("h:mm a"), "");
+  assert.equal(withoutTime("EEEE, MMMM d, yyyy"), "EEEE, MMMM d, yyyy");
+});
+
+test("an event with no set time shows only its date", () => {
+  assert.equal(formatEventStart(dateOnlyJan10, "MMM d · h:mm a", NY), "Jan 10");
+  assert.equal(eventTimeRange(dateOnlyJan10, NY), "");
+  assert.equal(eventTimeRange(lantern, NY), "6:00 PM – 8:00 PM");
+  assert.equal(formatEventStart(lantern, "MMM d · h:mm a", NY), "Dec 17 · 6:00 PM");
+});
+
+test("an event with no set time stays upcoming through the end of its day", () => {
+  assert.equal(isUpcoming(dateOnlyJan10, new Date("2027-01-11T04:30:00Z"), NY), true); // 11:30 PM Jan 10 NY
+  assert.equal(isUpcoming(dateOnlyJan10, new Date("2027-01-11T05:30:00Z"), NY), false);
+});
+
+test("calendar exports use the local day with an exclusive next-day end", () => {
+  assert.equal(icalDate(dateOnlyJan10.startAt, NY), "20270110");
+  assert.equal(icalDateOnlyEnd(dateOnlyJan10, NY), "20270111");
 });

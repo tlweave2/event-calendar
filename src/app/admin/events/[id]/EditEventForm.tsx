@@ -7,7 +7,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { updateEvent } from "@/lib/actions/update-event";
 import { updateEventSeries } from "@/lib/actions/update-event-series";
-import { fromZonedInput, toZonedInput } from "@/lib/event-time";
+import { fromZonedInput, switchStartInput, toZonedDateInput, toZonedInput } from "@/lib/event-time";
+import NoSetTimeToggle from "@/components/NoSetTimeToggle";
 import { useTimeZone } from "@/lib/time-zone-context";
 import ImageUploadField from "@/components/ImageUploadField";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,7 @@ export default function EditEventForm({
     description: string | null;
     startAt: Date;
     endAt: Date | null;
+    dateOnly: boolean;
     locationName: string | null;
     address: string | null;
     categoryId: string | null;
@@ -70,6 +72,7 @@ export default function EditEventForm({
   const [preview, setPreview] = useState<string | null>(event.imageUrl ?? null);
   const [thumbnail, setThumbnail] = useState<string | null>(event.thumbnailUrl ?? null);
   const [thumbnailUploading, setThumbnailUploading] = useState(false);
+  const [dateOnly, setDateOnly] = useState(event.dateOnly);
   const [scope, setScope] = useState<"one" | "following" | null>(seriesId ? null : "one");
   const [showScopeModal, setShowScopeModal] = useState(!!seriesId);
 
@@ -78,14 +81,15 @@ export default function EditEventForm({
     register,
     handleSubmit,
     setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       title: event.title,
       description: event.description ?? "",
-      startAt: toZonedInput(event.startAt, zone),
-      endAt: toZonedInput(event.endAt, zone),
+      startAt: event.dateOnly ? toZonedDateInput(event.startAt, zone) : toZonedInput(event.startAt, zone),
+      endAt: event.dateOnly ? "" : toZonedInput(event.endAt, zone),
       locationName: event.locationName ?? "",
       address: event.address ?? "",
       categoryId: event.categoryId ?? "",
@@ -102,7 +106,8 @@ export default function EditEventForm({
     const values = {
       ...formValues,
       startAt: fromZonedInput(formValues.startAt, zone).toISOString(),
-      endAt: formValues.endAt ? fromZonedInput(formValues.endAt, zone).toISOString() : formValues.endAt,
+      endAt: formValues.endAt && !dateOnly ? fromZonedInput(formValues.endAt, zone).toISOString() : undefined,
+      dateOnly,
     };
     const result = seriesId
       ? await updateEventSeries({
@@ -192,17 +197,27 @@ export default function EditEventForm({
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1">
-          <Label htmlFor="startAt">Start *</Label>
-          <Input id="startAt" type="datetime-local" {...register("startAt")} />
+          <Label htmlFor="startAt">{dateOnly ? "Date *" : "Start *"}</Label>
+          <Input id="startAt" type={dateOnly ? "date" : "datetime-local"} {...register("startAt")} />
           {errors.startAt && (
             <p className="text-xs text-red-500">{errors.startAt.message}</p>
           )}
         </div>
-        <div className="space-y-1">
-          <Label htmlFor="endAt">End</Label>
-          <Input id="endAt" type="datetime-local" {...register("endAt")} />
-        </div>
+        {!dateOnly && (
+          <div className="space-y-1">
+            <Label htmlFor="endAt">End</Label>
+            <Input id="endAt" type="datetime-local" {...register("endAt")} />
+          </div>
+        )}
       </div>
+      <NoSetTimeToggle
+        checked={dateOnly}
+        onChange={(checked) => {
+          setValue("startAt", switchStartInput(getValues("startAt") ?? "", checked));
+          if (checked) setValue("endAt", "");
+          setDateOnly(checked);
+        }}
+      />
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1">

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { formatInZone } from "@/lib/event-time";
+import { eventTimeRange, formatInZone, icalDate, icalDateOnlyEnd } from "@/lib/event-time";
 import { getTenantTimeZone } from "@/lib/tenant-time-zone";
 import { notFound } from "next/navigation";
 import { getTenantBySlug } from "@/lib/tenant";
@@ -164,10 +164,11 @@ export default async function EventPage({ params, searchParams }: Props) {
                   <p className={`font-medium ${darkMode ? "text-gray-100" : "text-gray-900"}`}>
                     {formatInZone(event.startAt, "EEEE, MMMM d, yyyy", zone)}
                   </p>
-                  <p className={darkMode ? "text-gray-300" : "text-gray-500"}>
-                    {formatInZone(event.startAt, "h:mm a", zone)}
-                    {event.endAt && ` - ${formatInZone(event.endAt, "h:mm a", zone)}`}
-                  </p>
+                  {!event.dateOnly && (
+                    <p className={darkMode ? "text-gray-300" : "text-gray-500"}>
+                      {eventTimeRange(event, zone)}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -244,7 +245,7 @@ export default async function EventPage({ params, searchParams }: Props) {
                   Apple Calendar / Outlook (.ics)
                 </a>
                 <a
-                  href={`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(event.title)}&dates=${formatICalDate(new Date(event.startAt))}/${formatICalDate(event.endAt ? new Date(event.endAt) : new Date(new Date(event.startAt).getTime() + 3600000))}&details=${encodeURIComponent(event.description ?? "")}&location=${encodeURIComponent(event.locationName ?? "")}`}
+                  href={`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(event.title)}&dates=${event.dateOnly ? `${icalDate(event.startAt, zone)}/${icalDateOnlyEnd(event, zone)}` : `${formatICalDate(new Date(event.startAt))}/${formatICalDate(event.endAt ? new Date(event.endAt) : new Date(new Date(event.startAt).getTime() + 3600000))}`}&details=${encodeURIComponent(event.description ?? "")}&location=${encodeURIComponent(event.locationName ?? "")}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={`rounded-md border px-3 py-1.5 text-xs font-medium ${darkMode ? "border-gray-600 text-gray-300 hover:bg-gray-700" : "text-gray-600 hover:bg-gray-50"}`}

@@ -7,6 +7,7 @@ export type EventWithCategory = {
   description: string | null;
   startAt: Date;
   endAt: Date | null;
+  dateOnly: boolean;
   locationName: string | null;
   address: string | null;
   imageUrl: string | null;
