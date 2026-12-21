@@ -150,9 +150,18 @@ export default function ImportFlyersClient({
           continue;
         }
 
-        const { extractionId, ...extracted } = (await extractRes.json()) as Partial<ExtractedEvent> & {
+        const { extractionId, error, ...extracted } = (await extractRes.json()) as Partial<ExtractedEvent> & {
           extractionId?: string;
+          error?: string;
         };
+        if (error || (!extracted.title && !extracted.startAt)) {
+          updateCard(card.id, {
+            status: "done",
+            extracted: {},
+            error: `${error ?? "Couldn't read this flyer."} Fill in the details by hand.`,
+          });
+          continue;
+        }
         updateCard(card.id, { status: "done", extracted, extractionId });
       } catch {
         updateCard(card.id, {

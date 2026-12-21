@@ -58,7 +58,8 @@ export async function POST(req: NextRequest) {
   }
 
   if (!process.env.ANTHROPIC_API_KEY) {
-    return NextResponse.json({});
+    console.error("[flyer-extraction] ANTHROPIC_API_KEY is not configured");
+    return NextResponse.json({ error: "AI flyer scanning isn't configured right now." });
   }
 
   const started = Date.now();
@@ -101,8 +102,9 @@ export async function POST(req: NextRequest) {
     body: JSON.stringify({
       model: MODEL,
       // Sonnet 5.5 thinks adaptively by default; low effort keeps this simple
-      // extraction fast, and the headroom covers any thinking tokens.
-      max_tokens: 4000,
+      // extraction fast. Thinking tokens count against max_tokens, so a long
+      // flyer or a lot of thinking can otherwise leave no room for the answer.
+      max_tokens: 8000,
       output_config: { effort: "low" },
       messages: [
         {
@@ -124,24 +126,31 @@ export async function POST(req: NextRequest) {
 
   if (!response.ok) {
     await record(null, `http_${response.status}`);
-    return NextResponse.json({});
+    return NextResponse.json({ error: "Couldn't read this flyer." });
   }
 
   const data = (await response.json()) as {
     content?: Array<{ type?: string; text?: string }>;
+    stop_reason?: string;
     usage?: { input_tokens?: number; output_tokens?: number };
   };
 
-  // The response may lead with a thinking block, so find the text block.
-  const text = data.content?.find((b) => b.type === "text")?.text ?? "{}";
+  // The response may lead with a thinking block, so find the text block. If
+  // there isn't one, the model never got to an answer (e.g. it ran out of
+  // max_tokens while thinking) - that's a failure, not an empty-but-valid scan.
+  const textBlock = data.content?.find((b) => b.type === "text")?.text;
+  if (!textBlock) {
+    await record(null, `no_text_block:${data.stop_reason ?? "unknown"}`, data.usage);
+    return NextResponse.json({ error: "Couldn't read this flyer." });
+  }
 
   try {
-    const clean = text.replace(/```json|```/g, "").trim();
+    const clean = textBlock.replace(/```json|```/g, "").trim();
     const fields = normalizeTimes(JSON.parse(clean));
     const extractionId = await record(fields, null, data.usage);
     return NextResponse.json({ ...fields, extractionId });
   } catch {
-    await record(null, "unparseable_response", data.usage);
-    return NextResponse.json({});
+    await record(null, `unparseable_response:${data.stop_reason ?? "unknown"}`, data.usage);
+    return NextResponse.json({ error: "Couldn't read this flyer." });
   }
 }
