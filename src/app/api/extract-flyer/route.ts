@@ -58,7 +58,8 @@ export async function POST(req: NextRequest) {
   }
 
   if (!process.env.ANTHROPIC_API_KEY) {
-    return NextResponse.json({});
+    console.error("[flyer-extraction] ANTHROPIC_API_KEY is not configured");
+    return NextResponse.json({ error: "AI flyer scanning isn't configured right now." });
   }
 
   const started = Date.now();
@@ -124,7 +125,7 @@ export async function POST(req: NextRequest) {
 
   if (!response.ok) {
     await record(null, `http_${response.status}`);
-    return NextResponse.json({});
+    return NextResponse.json({ error: "Couldn't read this flyer." });
   }
 
   const data = (await response.json()) as {
@@ -142,6 +143,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ...fields, extractionId });
   } catch {
     await record(null, "unparseable_response", data.usage);
-    return NextResponse.json({});
+    return NextResponse.json({ error: "Couldn't read this flyer." });
   }
 }
