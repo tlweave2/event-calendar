@@ -13,6 +13,7 @@ export default function LoginForm({ googleEnabled }: { googleEnabled: boolean })
   const searchParams = useSearchParams();
   const error = searchParams.get("error");
   const invited = searchParams.get("invited") === "1";
+  const justReset = searchParams.get("reset") === "1";
   const [googleLoading, setGoogleLoading] = useState(false);
   const callbackUrl = searchParams.get("callbackUrl") ?? "/admin";
   const [credLoading, setCredLoading] = useState(false);
@@ -62,6 +63,12 @@ export default function LoginForm({ googleEnabled }: { googleEnabled: boolean })
             </div>
           )}
 
+          {justReset && !error && (
+            <div className="border-l-2 border-gray-900 bg-white px-3 py-2 text-sm text-gray-700">
+              Password updated. Sign in with your new password.
+            </div>
+          )}
+
           {googleEnabled && (
             <>
               <button
@@ -99,7 +106,12 @@ export default function LoginForm({ googleEnabled }: { googleEnabled: boolean })
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="password">Password</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="password">Password</Label>
+                <a href="/admin/forgot-password" className="text-xs text-gray-500 underline hover:text-gray-900">
+                  Forgot password?
+                </a>
+              </div>
               <div className="relative">
                 <Input
                   id="password"

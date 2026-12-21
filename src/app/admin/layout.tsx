@@ -15,11 +15,13 @@ export default async function AdminLayout({
   const hdrs = await headers();
   const pathname = hdrs.get("x-pathname") ?? "";
 
-  // Never render admin chrome on the login or accept-invite pages.
-  // The proxy sets x-pathname on every request so this check is reliable.
+  // Never render admin chrome on the login, accept-invite or password-reset
+  // pages. The proxy sets x-pathname on every request so this check is reliable.
   if (
     pathname.startsWith("/admin/login") ||
-    pathname.startsWith("/admin/accept-invite")
+    pathname.startsWith("/admin/accept-invite") ||
+    pathname.startsWith("/admin/forgot-password") ||
+    pathname.startsWith("/admin/reset-password")
   ) {
     return <>{children}</>;
   }

@@ -29,6 +29,11 @@ type InviteEmailProps = {
   inviteUrl: string;
 };
 
+type PasswordResetEmailProps = {
+  to: string;
+  resetUrl: string;
+};
+
 type AdminNotificationProps = {
   to: string;
   eventTitle: string;
@@ -108,6 +113,19 @@ function inviteEmailHtml({ tenantName, role, inviteUrl }: Omit<InviteEmailProps,
   `;
 }
 
+function passwordResetHtml({ resetUrl }: Omit<PasswordResetEmailProps, "to">) {
+  return `
+    <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#111">
+      <h2 style="font-size:18px;margin-bottom:4px">Reset your password</h2>
+      <p style="color:#555;margin-top:0">Someone requested a password reset for this Eventful account.</p>
+      <p><a href="${resetUrl}" style="color:#2563eb">Choose a new password -></a></p>
+      <p style="font-size:14px;color:#555">This link expires in an hour. If you didn't request this, you can ignore this email - your password won't change.</p>
+      <hr style="border:none;border-top:1px solid #eee;margin:24px 0"/>
+      <p style="font-size:12px;color:#999">Sent by Eventful</p>
+    </div>
+  `;
+}
+
 function adminNotificationHtml({
   eventTitle,
   submitterName,
@@ -183,6 +201,22 @@ export async function sendInviteEmail(props: InviteEmailProps) {
     to: props.to,
     subject: `You're invited to ${props.tenantName}`,
     html: inviteEmailHtml(props),
+  });
+}
+
+export async function sendPasswordResetEmail(props: PasswordResetEmailProps) {
+  console.log("[email] password reset url:", props.resetUrl);
+
+  if (!resend) {
+    console.log("[email] RESEND_API_KEY not set - skipping password reset email");
+    return;
+  }
+
+  await resend.emails.send({
+    from: FROM,
+    to: props.to,
+    subject: "Reset your Eventful password",
+    html: passwordResetHtml(props),
   });
 }
 
