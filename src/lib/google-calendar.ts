@@ -77,6 +77,7 @@ export async function getGoogleCalendarEvents(
       locationName: ev.location,
       address: null,
       imageUrl: null,
+      thumbnailUrl: null,
       ticketUrl: ev.url,
       cost: null,
       status: "APPROVED" as const,

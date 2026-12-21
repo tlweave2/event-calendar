@@ -36,6 +36,8 @@ type CalendarEvent = {
   ticketUrl: string | null;
   cost: string | null;
   imageUrl: string | null;
+  /** Small image for calendar and list views; falls back to imageUrl. */
+  thumbnailUrl?: string | null;
   category: Category | null;
 };
 
@@ -443,7 +445,7 @@ function EventCard({
                 className="mt-3 space-y-2 border-t pt-3"
                 onClick={(e) => e.stopPropagation()}
               >
-                {event.imageUrl && (
+                {(event.thumbnailUrl || event.imageUrl) && (
                   <div>
                     <div
                       className="inline-block cursor-zoom-in overflow-hidden rounded-md border"
@@ -453,12 +455,12 @@ function EventCard({
                       }}
                     >
                       <img
-                        src={event.imageUrl}
+                        src={(event.thumbnailUrl || event.imageUrl)!}
                         alt={event.title}
-                        className="h-24 w-24 object-cover transition-transform hover:scale-105"
+                        className={`h-24 w-24 ${event.thumbnailUrl ? "object-contain" : "object-cover"} transition-transform hover:scale-105`}
                       />
                     </div>
-                    <p className="text-xs text-gray-400">Click to view full flyer</p>
+                    {event.imageUrl && <p className="text-xs text-gray-400">Click to view full flyer</p>}
                   </div>
                 )}
                 {event.description && (
@@ -587,11 +589,11 @@ function ImageEventCard({
         darkMode ? "border-gray-700 bg-gray-800" : "bg-white"
       }`}
     >
-      {event.imageUrl ? (
+      {event.thumbnailUrl || event.imageUrl ? (
         <img
-          src={event.imageUrl}
+          src={(event.thumbnailUrl || event.imageUrl)!}
           alt={event.title}
-          className="h-20 w-20 shrink-0 rounded-lg object-cover"
+          className={`h-20 w-20 shrink-0 rounded-lg ${event.thumbnailUrl ? "object-contain" : "object-cover"}`}
         />
       ) : (
         <div

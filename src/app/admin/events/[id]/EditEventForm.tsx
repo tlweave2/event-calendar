@@ -9,6 +9,7 @@ import { updateEvent } from "@/lib/actions/update-event";
 import { updateEventSeries } from "@/lib/actions/update-event-series";
 import { fromZonedInput, toZonedInput } from "@/lib/event-time";
 import { useTimeZone } from "@/lib/time-zone-context";
+import ImageUploadField from "@/components/ImageUploadField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,6 +33,7 @@ const schema = z.object({
   cost: z.string().optional(),
   ticketUrl: z.string().url("Must be a valid URL").optional().or(z.literal("")),
   imageUrl: z.string().optional(),
+  thumbnailUrl: z.string().optional(),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -55,6 +57,7 @@ export default function EditEventForm({
     cost: string | null;
     ticketUrl: string | null;
     imageUrl: string | null;
+    thumbnailUrl: string | null;
   };
   categories: Category[];
   seriesId: string | null;
@@ -65,6 +68,8 @@ export default function EditEventForm({
   const [saved, setSaved] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState<string | null>(event.imageUrl ?? null);
+  const [thumbnail, setThumbnail] = useState<string | null>(event.thumbnailUrl ?? null);
+  const [thumbnailUploading, setThumbnailUploading] = useState(false);
   const [scope, setScope] = useState<"one" | "following" | null>(seriesId ? null : "one");
   const [showScopeModal, setShowScopeModal] = useState(!!seriesId);
 
@@ -87,6 +92,7 @@ export default function EditEventForm({
       cost: event.cost ?? "",
       ticketUrl: event.ticketUrl ?? "",
       imageUrl: event.imageUrl ?? "",
+      thumbnailUrl: event.thumbnailUrl ?? "",
     },
   });
 
@@ -325,10 +331,22 @@ export default function EditEventForm({
         </div>
       </div>
 
+      <ImageUploadField
+        label="Calendar thumbnail (optional)"
+        hint="A small image such as a logo, shown in the calendar and list. Leave empty to use the flyer."
+        value={thumbnail}
+        onChange={(url) => {
+          setThumbnail(url);
+          setValue("thumbnailUrl", url ?? "");
+        }}
+        onError={setServerError}
+        onUploadingChange={setThumbnailUploading}
+      />
+
       {serverError && <p className="text-sm text-red-500">{serverError}</p>}
 
       <div className="flex items-center gap-3 pt-2">
-        <Button type="submit" disabled={isSubmitting || uploading}>
+        <Button type="submit" disabled={isSubmitting || uploading || thumbnailUploading}>
           {isSubmitting ? "Saving..." : "Save changes"}
         </Button>
         {saved && <p className="text-sm text-green-700">Saved.</p>}

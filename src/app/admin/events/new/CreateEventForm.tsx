@@ -9,6 +9,7 @@ import { z } from "zod";
 import { createEventFromImport } from "@/lib/actions/create-event-from-import";
 import { fromZonedInput } from "@/lib/event-time";
 import { useTimeZone } from "@/lib/time-zone-context";
+import ImageUploadField from "@/components/ImageUploadField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -49,6 +50,8 @@ export default function CreateEventForm({
   const [uploading, setUploading] = useState(false);
   const [imageUrl, setImageUrl] = useState<string | undefined>();
   const [preview, setPreview] = useState<string | null>(null);
+  const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
+  const [thumbnailUploading, setThumbnailUploading] = useState(false);
 
   const {
     register,
@@ -109,6 +112,7 @@ export default function CreateEventForm({
         cost: values.cost,
         ticketUrl: values.ticketUrl || undefined,
         imageUrl,
+        thumbnailUrl: thumbnailUrl ?? undefined,
       });
 
       router.push("/admin/events");
@@ -258,8 +262,17 @@ export default function CreateEventForm({
         </label>
       </div>
 
+      <ImageUploadField
+        label="Calendar thumbnail (optional)"
+        hint="A small image such as a logo, shown in the calendar and list. Leave empty to use the flyer."
+        value={thumbnailUrl}
+        onChange={setThumbnailUrl}
+        onError={setServerError}
+        onUploadingChange={setThumbnailUploading}
+      />
+
       <div className="flex gap-3 border-t pt-4">
-        <Button type="submit" disabled={isSubmitting || uploading}>
+        <Button type="submit" disabled={isSubmitting || uploading || thumbnailUploading}>
           {isSubmitting ? "Creating..." : "Create Event"}
         </Button>
         <Button type="button" variant="outline" onClick={() => router.back()}>
