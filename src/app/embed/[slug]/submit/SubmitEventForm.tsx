@@ -72,6 +72,8 @@ export default function SubmitEventForm({
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [extractedFields, setExtractedFields] = useState<string[]>([]);
+  // The AI scan record for the current flyer, linked to the event on submit.
+  const [extractionId, setExtractionId] = useState<string | undefined>(undefined);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [recurrence, setRecurrence] = useState<"" | "weekly" | "biweekly" | "monthly">("");
   const [honeypot, setHoneypot] = useState("");
@@ -98,6 +100,7 @@ export default function SubmitEventForm({
     setUploading(true);
     setExtracting(isPro);
     setExtractedFields([]);
+    setExtractionId(undefined);
 
     const uploadTask = (async () => {
       try {
@@ -160,12 +163,14 @@ export default function SubmitEventForm({
                 image: base64,
                 mediaType: file.type,
                 tenantSlug,
+                source: "submit",
               }),
             });
 
             if (!res.ok) return;
 
             const data = (await res.json()) as Record<string, string | undefined>;
+            setExtractionId(data.extractionId);
             const filled: string[] = [];
 
             if (data.title) {
@@ -239,6 +244,7 @@ export default function SubmitEventForm({
       occurrences: recurrence ? Number(values.occurrences ?? 8) : undefined,
       formToken,
       website: honeypot || undefined,
+      extractionId,
     });
 
     if (result.success) {
