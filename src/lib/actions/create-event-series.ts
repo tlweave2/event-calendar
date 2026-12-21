@@ -18,6 +18,7 @@ export async function createEventSeries(input: {
   cost?: string;
   ticketUrl?: string;
   imageUrl?: string;
+  thumbnailUrl?: string;
   submitterName?: string;
   submitterEmail?: string;
   status?: "PENDING" | "APPROVED";
@@ -62,6 +63,7 @@ export async function createEventSeries(input: {
           cost: eventData.cost ?? null,
           ticketUrl: eventData.ticketUrl || null,
           imageUrl: eventData.imageUrl ?? null,
+          thumbnailUrl: eventData.thumbnailUrl || null,
           submitterName: eventData.submitterName ?? null,
           submitterEmail: eventData.submitterEmail ?? null,
           status,

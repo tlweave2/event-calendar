@@ -30,6 +30,7 @@ type CalendarEvent = {
   cost: string | null;
   ticketUrl: string | null;
   imageUrl: string | null;
+  thumbnailUrl?: string | null;
 };
 
 export default function CalendarGrid({
@@ -229,11 +230,11 @@ export default function CalendarGrid({
                         className={`flex w-full items-center gap-1 truncate${pastClass(event)}`}
                         title={pastTitle(event)}
                       >
-                        {event.imageUrl ? (
+                        {event.thumbnailUrl || event.imageUrl ? (
                           <img
-                            src={event.imageUrl}
+                            src={(event.thumbnailUrl || event.imageUrl)!}
                             alt=""
-                            className="h-3.5 w-3.5 shrink-0 rounded-sm object-cover"
+                            className={`h-3.5 w-3.5 shrink-0 rounded-sm ${event.thumbnailUrl ? "object-contain" : "object-cover"}`}
                           />
                         ) : (
                           <span

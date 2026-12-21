@@ -26,6 +26,7 @@ const submitEventSchema = z.object({
   ticketUrl: z.string().url().optional().or(z.literal("")),
   cost: z.string().max(100).optional(),
   imageUrl: z.string().optional(),
+  thumbnailUrl: z.string().optional(),
   recurrence: z.enum(["weekly", "biweekly", "monthly"]).optional(),
   occurrences: z.number().int().min(1).max(52).optional(),
   // Anti-spam: signed render timestamp, and a hidden field people never fill.
@@ -127,6 +128,7 @@ export async function submitEvent(input: SubmitEventInput): Promise<SubmitResult
       ticketUrl: data.ticketUrl || undefined,
       cost: data.cost,
       imageUrl: data.imageUrl,
+      thumbnailUrl: data.thumbnailUrl,
       rule: data.recurrence,
       occurrences: data.occurrences,
       zone: await getTenantTimeZone(tenant),
@@ -206,6 +208,7 @@ export async function submitEvent(input: SubmitEventInput): Promise<SubmitResult
       ticketUrl: data.ticketUrl || null,
       cost: data.cost,
       imageUrl: data.imageUrl,
+      thumbnailUrl: data.thumbnailUrl || null,
       status,
     },
   });

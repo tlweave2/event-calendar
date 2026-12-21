@@ -108,6 +108,8 @@ model Event {
   lng            Decimal?    @db.Decimal(10, 7)
   categoryId     String?
   imageUrl       String?
+  /// Optional small image (e.g. a logo) shown in calendar and list views; imageUrl stays the full flyer.
+  thumbnailUrl   String?
   ticketUrl      String?
   cost           String?     @db.VarChar(100)
   status         EventStatus @default(PENDING)

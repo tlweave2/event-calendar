@@ -19,6 +19,7 @@ const updateEventSchema = z.object({
   cost: z.string().optional(),
   ticketUrl: z.string().url().optional().or(z.literal("")),
   imageUrl: z.string().optional(),
+  thumbnailUrl: z.string().optional(),
 });
 
 export async function updateEvent(input: z.infer<typeof updateEventSchema>) {
@@ -56,6 +57,7 @@ export async function updateEvent(input: z.infer<typeof updateEventSchema>) {
       cost: data.cost,
       ticketUrl: data.ticketUrl || null,
       imageUrl: data.imageUrl,
+      thumbnailUrl: data.thumbnailUrl === undefined ? undefined : data.thumbnailUrl || null,
     },
   });
 

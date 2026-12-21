@@ -19,6 +19,7 @@ export async function createEventFromImport(input: {
   ticketUrl?: string;
   categoryId?: string;
   imageUrl?: string;
+  thumbnailUrl?: string;
 }) {
   const session = await auth();
   if (!session || session.user.tenantId !== input.tenantId) {
@@ -53,6 +54,7 @@ export async function createEventFromImport(input: {
       ticketUrl: input.ticketUrl || null,
       categoryId: input.categoryId || null,
       imageUrl: input.imageUrl,
+      thumbnailUrl: input.thumbnailUrl || null,
       status: "APPROVED",
     },
   });

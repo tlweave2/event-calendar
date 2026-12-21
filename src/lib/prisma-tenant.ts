@@ -10,6 +10,7 @@ export type EventWithCategory = {
   locationName: string | null;
   address: string | null;
   imageUrl: string | null;
+  thumbnailUrl: string | null;
   ticketUrl: string | null;
   cost: string | null;
   status: "PENDING" | "APPROVED" | "REJECTED";

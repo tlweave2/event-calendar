@@ -20,6 +20,7 @@ const schema = z.object({
   cost: z.string().optional(),
   ticketUrl: z.string().url().optional().or(z.literal("")),
   imageUrl: z.string().optional(),
+  thumbnailUrl: z.string().optional(),
 });
 
 export async function updateEventSeries(input: z.infer<typeof schema>) {
@@ -53,6 +54,7 @@ export async function updateEventSeries(input: z.infer<typeof schema>) {
     cost: data.cost ?? null,
     ticketUrl: data.ticketUrl || null,
     imageUrl: data.imageUrl ?? null,
+    thumbnailUrl: data.thumbnailUrl || null,
   };
 
   const thisInstanceData = {
