@@ -4,6 +4,7 @@ import { useState } from "react";
 import { formatEventStart } from "@/lib/event-time";
 import { useTimeZone } from "@/lib/time-zone-context";
 import ImageLightbox from "../calendar/ImageLightbox";
+import { flyerDownloadHref } from "@/lib/flyer-download";
 
 type FlyerEvent = {
   id: string;
@@ -17,15 +18,17 @@ type FlyerEvent = {
 
 export default function FlyerGrid({
   events,
+  tenantSlug,
   primaryColor,
   darkMode = false,
 }: {
   events: FlyerEvent[];
+  tenantSlug: string;
   primaryColor: string | null;
   darkMode?: boolean;
 }) {
   const zone = useTimeZone();
-  const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
+  const [lightbox, setLightbox] = useState<{ src: string; alt: string; id: string } | null>(null);
   const accent = primaryColor ?? "#2563eb";
 
   if (events.length === 0) {
@@ -45,7 +48,7 @@ export default function FlyerGrid({
             className={`group cursor-zoom-in overflow-hidden rounded-xl border ${
               darkMode ? "border-gray-700 bg-gray-800" : "border-gray-100 bg-white"
             } shadow-sm`}
-            onClick={() => setLightbox({ src: event.imageUrl, alt: event.title })}
+            onClick={() => setLightbox({ src: event.imageUrl, alt: event.title, id: event.id })}
           >
             <div className="relative aspect-square overflow-hidden">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -85,6 +88,7 @@ export default function FlyerGrid({
           src={lightbox.src}
           alt={lightbox.alt}
           onClose={() => setLightbox(null)}
+          downloadHref={flyerDownloadHref(tenantSlug, lightbox.id)}
         />
       )}
     </>

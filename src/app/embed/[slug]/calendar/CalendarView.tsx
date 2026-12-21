@@ -17,6 +17,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import CalendarGrid from "./CalendarGrid";
 import EventModal from "./EventModal";
 import ImageLightbox from "./ImageLightbox";
+import { flyerDownloadHref } from "@/lib/flyer-download";
 import FlyerGallery from "./FlyerGallery";
 import { dayKey, eventTimeRange, formatEventStart, formatInZone, inZone, isUpcoming } from "@/lib/event-time";
 import { useTimeZone } from "@/lib/time-zone-context";
@@ -511,6 +512,7 @@ function EventCard({
           src={event.imageUrl}
           alt={event.title}
           onClose={() => setLightboxOpen(false)}
+          downloadHref={flyerDownloadHref(tenantSlug, event.id)}
         />
       )}
     </Card>

@@ -7,6 +7,7 @@ import { useState } from "react";
 import { formatCost } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import ImageLightbox from "./ImageLightbox";
+import { flyerDownloadHref } from "@/lib/flyer-download";
 import LinkifiedText from "@/components/LinkifiedText";
 
 type CalendarEvent = {
@@ -174,6 +175,7 @@ export default function EventModal({
           src={event.imageUrl}
           alt={event.title}
           onClose={() => setLightboxOpen(false)}
+          downloadHref={flyerDownloadHref(tenantSlug, event.id)}
         />
       )}
     </>
