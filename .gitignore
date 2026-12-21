@@ -42,3 +42,7 @@ next-env.d.ts
 
 # prisma generated client
 /generated/prisma
+
+# flyer eval: customer data and results stay local
+/eval-data/
+/eval-results/
