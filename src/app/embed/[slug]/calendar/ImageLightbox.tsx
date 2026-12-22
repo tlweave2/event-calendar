@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useHostViewport } from "@/lib/embed-frame";
 
 export default function ImageLightbox({
   src,
@@ -14,6 +15,7 @@ export default function ImageLightbox({
   /** Where to download the full flyer; no button when null or missing. */
   downloadHref?: string | null;
 }) {
+  const viewport = useHostViewport();
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -26,6 +28,7 @@ export default function ImageLightbox({
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4"
+      style={viewport ? { top: viewport.top, height: viewport.height, bottom: "auto" } : undefined}
       onClick={onClose}
     >
       <button
@@ -54,7 +57,7 @@ export default function ImageLightbox({
       <img
         src={src}
         alt={alt}
-        className="max-h-[90vh] max-w-[90vw] rounded-lg object-contain shadow-2xl"
+        className="max-h-full max-w-[90vw] rounded-lg object-contain shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       />
     </div>

@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { recordPageView } from "@/lib/page-views";
 import { notFound } from "next/navigation";
 import Image from "next/image";
+import EmbedFrame from "@/app/embed/[slug]/calendar/EmbedFrame";
+import { CARD_STYLES, type CardStyle } from "@/lib/embed-styles";
 import CalendarView from "../../calendar/CalendarView";
 
 export default async function ViewPage({
@@ -49,9 +51,11 @@ export default async function ViewPage({
   const defaultView = viewRaw === "grid" ? "grid" : "list";
   const styleParam = param("style");
   const cardStyle =
-    styleParam && ["modern", "compact", "image", "minimal"].includes(styleParam)
-      ? (styleParam as "modern" | "compact" | "image" | "minimal")
-      : ((tenant.embedCardStyle ?? "modern") as "modern" | "compact" | "image" | "minimal");
+    styleParam && CARD_STYLES.includes(styleParam as CardStyle)
+      ? (styleParam as CardStyle)
+      : CARD_STYLES.includes(tenant.embedCardStyle as CardStyle)
+        ? (tenant.embedCardStyle as CardStyle)
+        : "modern";
   const hideSearch =
     param("hideSearch") === "true" ||
     (param("hideSearch") === undefined && tenant.embedHideSearch);
@@ -61,6 +65,8 @@ export default async function ViewPage({
   const hideSubmit =
     param("hideSubmit") === "true" ||
     (param("hideSubmit") === undefined && tenant.embedHideSubmit);
+  // Quick date filters (Today, This weekend…) show unless turned off.
+  const hideDateFilters = param("hideDateFilters") === "true";
   const bgColor = param("bg") ?? tenant.embedBgColor ?? undefined;
   const darkMode =
     param("dark") === "true" ||
@@ -96,6 +102,7 @@ export default async function ViewPage({
     >
       {fontLink && <link rel="stylesheet" href={fontLink} />}
 
+      <EmbedFrame padding={minimal ? 32 : 80}>
       <div className="mx-auto max-w-4xl">
         {!minimal && (
           <div className="mb-6 text-center">
@@ -135,6 +142,7 @@ export default async function ViewPage({
             hideSearch={hideSearch}
             hideCategories={hideCategories}
             hideSubmit={hideSubmit}
+            hideDateFilters={hideDateFilters}
             showBadge={!hasFeature(tenant.plan, "removeBadge")}
             darkMode={darkMode}
             cardStyle={cardStyle}
@@ -142,6 +150,7 @@ export default async function ViewPage({
           />
         </TimeZoneProvider>
       </div>
+      </EmbedFrame>
     </div>
   );
 }

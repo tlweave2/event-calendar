@@ -8,6 +8,8 @@ import { getMergedApprovedEvents } from "@/lib/merged-events";
 import { recordPageView } from "@/lib/page-views";
 import { notFound } from "next/navigation";
 import Image from "next/image";
+import EmbedFrame from "@/app/embed/[slug]/calendar/EmbedFrame";
+import { CARD_STYLES, type CardStyle } from "@/lib/embed-styles";
 import CalendarView from "./CalendarView";
 
 export default async function CalendarPage({
@@ -42,9 +44,11 @@ export default async function CalendarPage({
   const defaultView = viewRaw === "grid" ? "grid" : "list";
   const styleParam = param("style");
   const cardStyle =
-    styleParam && ["modern", "compact", "image", "minimal"].includes(styleParam)
-      ? (styleParam as "modern" | "compact" | "image" | "minimal")
-      : ((tenant.embedCardStyle ?? "modern") as "modern" | "compact" | "image" | "minimal");
+    styleParam && CARD_STYLES.includes(styleParam as CardStyle)
+      ? (styleParam as CardStyle)
+      : CARD_STYLES.includes(tenant.embedCardStyle as CardStyle)
+        ? (tenant.embedCardStyle as CardStyle)
+        : "modern";
   const hideSearch =
     param("hideSearch") === "true" ||
     (param("hideSearch") === undefined && tenant.embedHideSearch);
@@ -62,6 +66,8 @@ export default async function CalendarPage({
         ? false
         : tenant.embedShowFlyerGallery;
   const showBadge = !hasFeature(tenant.plan, "removeBadge");
+  // Quick date filters (Today, This weekend…) show unless turned off.
+  const hideDateFilters = param("hideDateFilters") === "true";
   const bgColor = param("bg") ?? tenant.embedBgColor ?? undefined;
   const darkMode =
     param("dark") === "true" ||
@@ -95,6 +101,7 @@ export default async function CalendarPage({
         // eslint-disable-next-line @next/next/no-page-custom-font
         <link rel="stylesheet" href={fontLink} />
       )}
+      <EmbedFrame padding={minimal ? 32 : 80}>
       <div className="mx-auto max-w-4xl">
         {!minimal && (
           <div className="mb-8 text-center">
@@ -104,10 +111,10 @@ export default async function CalendarPage({
                 alt={tenant.name}
                 width={200}
                 height={48}
-                className="mx-auto mb-4 object-contain"
+                className="mx-auto mb-3 h-12 w-auto max-w-[200px] object-contain sm:h-16"
               />
             )}
-            <h1 className={`text-2xl font-semibold ${darkMode ? "text-gray-100" : "text-gray-900"}`}>
+            <h1 className={`text-xl font-semibold sm:text-2xl ${darkMode ? "text-gray-100" : "text-gray-900"}`}>
               {tenant.name}
             </h1>
             <p className={`mt-1 text-sm ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
@@ -126,6 +133,7 @@ export default async function CalendarPage({
             hideSearch={hideSearch}
             hideCategories={hideCategories}
             hideSubmit={hideSubmit}
+            hideDateFilters={hideDateFilters}
             showBadge={showBadge}
             darkMode={darkMode}
             cardStyle={cardStyle}
@@ -134,6 +142,7 @@ export default async function CalendarPage({
           />
         </TimeZoneProvider>
       </div>
+      </EmbedFrame>
     </div>
   );
 }

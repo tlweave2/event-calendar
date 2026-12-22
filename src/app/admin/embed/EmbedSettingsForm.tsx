@@ -76,7 +76,7 @@ export default function EmbedSettingsForm({ tenantId, onPreviewChange, ...initia
       tenantId,
       embedFontFamily: fontFamily === "system-ui" ? null : fontFamily,
       embedDefaultView: defaultView as "list" | "grid",
-      embedCardStyle: cardStyle as "modern" | "compact" | "image" | "minimal",
+      embedCardStyle: cardStyle as "modern" | "compact" | "image" | "minimal" | "poster",
       embedShowFlyerGallery: showFlyerGallery,
       embedHideSearch: hideSearch,
       embedHideCategories: hideCategories,

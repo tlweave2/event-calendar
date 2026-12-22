@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { eventTimeRange, formatInZone } from "@/lib/event-time";
 import { useTimeZone } from "@/lib/time-zone-context";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useHostViewport } from "@/lib/embed-frame";
+import { textOn } from "@/lib/embed-styles";
 import { formatCost } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import ImageLightbox from "./ImageLightbox";
@@ -42,16 +44,36 @@ export default function EventModal({
   const accent = primaryColor ?? "#2563eb";
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const isGoogleEvent = event.id.startsWith("gcal_");
+  // When embed.js sizes the iframe to fit, open where the visitor is looking.
+  const viewport = useHostViewport();
+  const frameStyle = viewport ? { top: viewport.top, height: viewport.height, bottom: "auto" } : undefined;
+
+  useEffect(() => {
+    if (lightboxOpen) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [lightboxOpen, onClose]);
 
   return (
     <>
       <div
-        className="fixed inset-0 z-40 bg-black/40"
+        className="fixed inset-0 z-40 bg-black/40 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
         onClick={lightboxOpen ? undefined : onClose}
       />
 
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className={`w-full max-w-md overflow-hidden rounded-xl shadow-xl ${darkMode ? "bg-gray-900" : "bg-white"}`}>
+      <div
+        className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4"
+        style={frameStyle}
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={event.title}
+          className={`pointer-events-auto max-h-full w-full max-w-md overflow-y-auto rounded-2xl shadow-2xl motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:slide-in-from-bottom-2 motion-safe:duration-200 ${darkMode ? "bg-gray-900" : "bg-white"}`}
+        >
           <div
             className="h-2"
             style={{ backgroundColor: event.category?.color ?? accent }}
@@ -139,7 +161,7 @@ export default function EventModal({
                 rel="noopener noreferrer"
                 className="block"
               >
-                <Button className="w-full" style={{ backgroundColor: accent }}>
+                <Button className="w-full" style={{ backgroundColor: accent, color: textOn(accent) }}>
                   Tickets / Register →
                 </Button>
               </a>

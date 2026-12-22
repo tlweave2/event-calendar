@@ -27,6 +27,11 @@ const STYLES: StyleOption[] = [
     label: "Minimal",
     description: "Clean plain text with no colored cards or blocks. Blends into any website design.",
   },
+  {
+    value: "poster",
+    label: "Poster Grid",
+    description: "Big flyer cards in a grid, two or three across. Best when most events have a flyer or photo.",
+  },
 ];
 
 export default function CalendarStylePicker({
@@ -83,6 +88,7 @@ function StylePreview({ style, accent }: { style: string; accent: string }) {
   if (style === "modern") return <ModernPreview accent={accent} />;
   if (style === "compact") return <CompactPreview />;
   if (style === "image") return <ImagePreview />;
+  if (style === "poster") return <PosterPreview accent={accent} />;
   return <MinimalPreview />;
 }
 
@@ -183,6 +189,32 @@ function MinimalPreview() {
         <div key={e.title} className="border-b border-gray-100 pb-1 last:border-0">
           <p className="text-gray-400" style={{ fontSize: "8px" }}>{e.date}</p>
           <p className="text-gray-700" style={{ fontSize: "10px" }}>{e.title}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PosterPreview({ accent }: { accent: string }) {
+  return (
+    <div className="grid grid-cols-3 gap-1.5">
+      {[
+        { title: "Farmers Market", bg: "#bbf7d0", day: "12" },
+        { title: "Jazz Night", bg: "#ddd6fe", day: "15" },
+        { title: "Art Walk", bg: "#fbcfe8", day: "18" },
+      ].map((e) => (
+        <div key={e.title} className="overflow-hidden rounded border border-gray-200 bg-white">
+          <div className="relative h-10" style={{ backgroundColor: e.bg }}>
+            <span
+              className="absolute top-1 left-1 rounded bg-white px-1 font-bold text-gray-800"
+              style={{ fontSize: "8px", lineHeight: 1.3, color: accent }}
+            >
+              {e.day}
+            </span>
+          </div>
+          <p className="truncate px-1 py-1 font-medium text-gray-800" style={{ fontSize: "9px" }}>
+            {e.title}
+          </p>
         </div>
       ))}
     </div>

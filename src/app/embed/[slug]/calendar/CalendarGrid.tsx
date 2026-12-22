@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   startOfMonth,
   endOfMonth,
@@ -14,6 +15,8 @@ import {
 } from "date-fns";
 import { TZDate } from "@date-fns/tz";
 import { dayKey, formatInZone, inZone, isUpcoming } from "@/lib/event-time";
+import { useIsNarrow } from "@/lib/embed-frame";
+import { textOn } from "@/lib/embed-styles";
 import { useTimeZone } from "@/lib/time-zone-context";
 
 type Category = { id: string; name: string; color: string | null };
@@ -42,23 +45,44 @@ export default function CalendarGrid({
   darkMode = false,
   cardStyle = "modern",
   onMonthChange,
+  selectedDayKey = null,
 }: {
   events: CalendarEvent[];
   primaryColor: string | null;
   onEventClick: (event: CalendarEvent) => void;
   onDayClick?: (events: CalendarEvent[], date: Date) => void;
   darkMode?: boolean;
-  cardStyle?: "modern" | "compact" | "image" | "minimal";
+  cardStyle?: "modern" | "compact" | "image" | "minimal" | "poster";
   onMonthChange?: (month: Date) => void;
+  selectedDayKey?: string | null;
 }) {
   const zone = useTimeZone();
+  const narrow = useIsNarrow();
   const [current, setCurrent] = useState<Date>(() => (zone ? TZDate.tz(zone) : new Date()));
+  const [direction, setDirection] = useState<1 | -1>(1);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
   const accent = primaryColor ?? "#2563eb";
+  // Poster cards use the image style inside the month grid.
+  const style = cardStyle === "poster" ? "image" : cardStyle;
 
   useEffect(() => {
     onMonthChange?.(current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const goTo = (month: Date, dir: 1 | -1) => {
+    setDirection(dir);
+    setCurrent(month);
+    onMonthChange?.(month);
+  };
+  const prev = () => goTo(subMonths(current, 1), -1);
+  const next = () => goTo(addMonths(current, 1), 1);
+  const today = () => {
+    const now = zone ? TZDate.tz(zone) : new Date();
+    if (isSameMonth(now, current, inZone(zone))) return;
+    goTo(now, now > current ? 1 : -1);
+  };
+  const showingThisMonth = isSameMonth(zone ? TZDate.tz(zone) : new Date(), current, inZone(zone));
 
   const days = useMemo(() => {
     const opts = inZone(zone);
@@ -86,225 +110,214 @@ export default function CalendarGrid({
   const pastTitle = (event: CalendarEvent) =>
     pastIds.has(event.id) ? `${event.title} (ended)` : event.title;
 
-  return (
-    <div className={`overflow-hidden rounded-lg border ${darkMode ? "border-gray-700 bg-gray-900" : "bg-white"}`}>
-      {cardStyle === "minimal" ? (
-        <div
-          className={`flex items-center justify-between px-5 py-3 ${
-            darkMode ? "text-gray-200" : "text-gray-800"
-          }`}
-        >
-          <button
-            onClick={() => {
-              setCurrent((d) => {
-                const newMonth = subMonths(d, 1);
-                onMonthChange?.(newMonth);
-                return newMonth;
-              });
-            }}
-            className={`px-2 text-lg font-light ${darkMode ? "text-gray-500 hover:text-gray-300" : "text-gray-400 hover:text-gray-600"}`}
-            aria-label="Previous month"
-          >
-            ‹
-          </button>
-          <h2 className="text-lg font-medium">{formatInZone(current, "MMMM yyyy", zone)}</h2>
-          <button
-            onClick={() => {
-              setCurrent((d) => {
-                const newMonth = addMonths(d, 1);
-                onMonthChange?.(newMonth);
-                return newMonth;
-              });
-            }}
-            className={`px-2 text-lg font-light ${darkMode ? "text-gray-500 hover:text-gray-300" : "text-gray-400 hover:text-gray-600"}`}
-            aria-label="Next month"
-          >
-            ›
-          </button>
-        </div>
-      ) : (
-        <div
-          className="flex items-center justify-between px-5 py-4"
-          style={{
-            backgroundColor: cardStyle === "compact" ? (darkMode ? "#374151" : "#374151") : accent,
-          }}
-        >
-          <button
-            onClick={() => {
-              setCurrent((d) => {
-                const newMonth = subMonths(d, 1);
-                onMonthChange?.(newMonth);
-                return newMonth;
-              });
-            }}
-            className="px-2 text-lg font-light text-white opacity-80 hover:opacity-100"
-            aria-label="Previous month"
-          >
-            ‹
-          </button>
-          <h2 className="text-lg font-semibold text-white">
-            {formatInZone(current, "MMMM yyyy", zone)}
-          </h2>
-          <button
-            onClick={() => {
-              setCurrent((d) => {
-                const newMonth = addMonths(d, 1);
-                onMonthChange?.(newMonth);
-                return newMonth;
-              });
-            }}
-            className="px-2 text-lg font-light text-white opacity-80 hover:opacity-100"
-            aria-label="Next month"
-          >
-            ›
-          </button>
-        </div>
-      )}
+  const plainHeader = style === "minimal";
+  const headerBg = style === "compact" ? "#374151" : accent;
+  const headerText = textOn(headerBg);
+  const navButton = plainHeader
+    ? darkMode ? "text-gray-400 hover:bg-gray-800 hover:text-gray-200" : "text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+    : "opacity-85 hover:bg-black/10 hover:opacity-100";
 
-      <div className={`grid grid-cols-7 border-b ${darkMode ? "border-gray-700" : ""}`}>
+  return (
+    <div
+      className={`overflow-hidden rounded-xl border ${darkMode ? "border-gray-700 bg-gray-900" : "border-gray-200 bg-white"}`}
+      onTouchStart={(e) => {
+        const t = e.touches[0];
+        touchStart.current = { x: t.clientX, y: t.clientY };
+      }}
+      onTouchEnd={(e) => {
+        const start = touchStart.current;
+        touchStart.current = null;
+        if (!start) return;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - start.x;
+        const dy = t.clientY - start.y;
+        // A clear sideways swipe changes the month.
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          if (dx < 0) next();
+          else prev();
+        }
+      }}
+    >
+      <div
+        className={`flex items-center gap-2 px-3 py-3 sm:px-5 ${plainHeader ? (darkMode ? "text-gray-200" : "text-gray-800") : ""}`}
+        style={plainHeader ? undefined : { backgroundColor: headerBg, color: headerText }}
+      >
+        <button onClick={prev} className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${navButton}`} aria-label="Previous month">
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+        <h2 aria-live="polite" className="flex-1 text-center text-base font-semibold sm:text-lg">
+          {formatInZone(current, "MMMM yyyy", zone)}
+        </h2>
+        {!showingThisMonth && (
+          <button
+            onClick={today}
+            className={`rounded-full px-3 py-1 text-xs font-medium transition-colors motion-safe:animate-in motion-safe:fade-in ${
+              plainHeader
+                ? darkMode ? "border border-gray-700 hover:bg-gray-800" : "border border-gray-200 hover:bg-gray-100"
+                : "bg-black/10 hover:bg-black/20"
+            }`}
+          >
+            Today
+          </button>
+        )}
+        <button onClick={next} className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${navButton}`} aria-label="Next month">
+          <ChevronRight className="h-5 w-5" />
+        </button>
+      </div>
+
+      <div className={`grid grid-cols-7 border-b ${darkMode ? "border-gray-700" : "border-gray-100"}`}>
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
           <div key={day} className={`py-2 text-center text-xs font-medium ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
-            {day}
+            {narrow ? day.charAt(0) : day}
           </div>
         ))}
       </div>
 
-      <div className="grid grid-cols-7">
+      <div
+        key={dayKey(current, zone)}
+        className={`grid grid-cols-7 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300 ${direction === 1 ? "motion-safe:slide-in-from-right-4" : "motion-safe:slide-in-from-left-4"}`}
+      >
         {days.map((day, index) => {
           const key = dayKey(day, zone);
           const dayEvents = eventsByDay.get(key) ?? [];
           const inMonth = isSameMonth(day, current, inZone(zone));
-          const today = isToday(day, inZone(zone));
-
+          const isTodayCell = isToday(day, inZone(zone));
+          const selected = selectedDayKey === key;
           const hasEvents = dayEvents.length > 0;
+          const clickable = hasEvents && onDayClick;
 
           return (
             <div
               key={key}
-              onClick={hasEvents && onDayClick ? () => onDayClick(dayEvents, day) : undefined}
-              className={`min-h-24 border-b border-r p-1.5 ${index % 7 === 6 ? "border-r-0" : ""} ${
+              role={clickable ? "button" : undefined}
+              tabIndex={clickable ? 0 : undefined}
+              aria-label={clickable ? `${formatInZone(day, "EEEE, MMMM d", zone)}, ${dayEvents.length} event${dayEvents.length !== 1 ? "s" : ""}` : undefined}
+              onClick={clickable ? () => onDayClick(dayEvents, day) : undefined}
+              onKeyDown={
+                clickable
+                  ? (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onDayClick(dayEvents, day);
+                      }
+                    }
+                  : undefined
+              }
+              className={`relative min-h-14 border-b border-r p-1 transition-colors sm:min-h-24 sm:p-1.5 ${index % 7 === 6 ? "border-r-0" : ""} ${
                 !inMonth
-                  ? darkMode ? "bg-gray-800" : "bg-gray-50"
+                  ? darkMode ? "bg-gray-800/60" : "bg-gray-50"
                   : darkMode ? "bg-gray-900" : "bg-white"
-              } ${hasEvents && onDayClick ? "cursor-pointer" : ""}`}
-              style={darkMode ? { borderColor: "#374151" } : undefined}
+              } ${clickable ? (darkMode ? "cursor-pointer hover:bg-gray-800" : "cursor-pointer hover:bg-gray-50") : ""}`}
+              style={{
+                borderColor: darkMode ? "#374151" : "#f3f4f6",
+                boxShadow: selected ? `inset 0 0 0 2px ${accent}` : undefined,
+              }}
             >
-              <div className="mb-1 flex justify-end">
+              <div className="mb-1 flex justify-center sm:justify-end">
                 <span
                   className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium ${
-                    today ? "text-white" : inMonth ? (darkMode ? "text-gray-200" : "text-gray-700") : "text-gray-400"
+                    isTodayCell ? "" : inMonth ? (darkMode ? "text-gray-200" : "text-gray-700") : "text-gray-400"
                   }`}
-                  style={today ? { backgroundColor: accent } : undefined}
+                  style={isTodayCell ? { backgroundColor: accent, color: textOn(accent) } : undefined}
                 >
                   {formatInZone(day, "d", zone)}
                 </span>
               </div>
 
-              <div className="space-y-0.5">
-                {cardStyle === "compact" ? (
-                  <>
-                    {dayEvents.length > 0 && (
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {dayEvents.slice(0, 5).map((event) => (
-                          <button
-                            key={event.id}
-                            onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
-                            className={`h-2 w-2 rounded-full${pastClass(event)}`}
-                            style={{ backgroundColor: event.category?.color ?? accent }}
-                            title={pastTitle(event)}
-                          />
-                        ))}
-                      </div>
-                    )}
-                    {dayEvents.length > 5 && (
-                      <p className={`text-center text-xs ${darkMode ? "text-gray-600" : "text-gray-300"}`}>
-                        +{dayEvents.length - 5}
-                      </p>
-                    )}
-                  </>
-                ) : cardStyle === "image" ? (
-                  <>
-                    {dayEvents.slice(0, 2).map((event) => (
-                      <button
+              {narrow || style === "compact" ? (
+                hasEvents && (
+                  <div className="flex flex-wrap justify-center gap-1 sm:justify-start">
+                    {dayEvents.slice(0, narrow ? 3 : 5).map((event) => (
+                      <span
                         key={event.id}
-                        onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
-                        className={`flex w-full items-center gap-1 truncate${pastClass(event)}`}
+                        onClick={narrow ? undefined : (e) => { e.stopPropagation(); onEventClick(event); }}
+                        className={`h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2${pastClass(event)}`}
+                        style={{ backgroundColor: event.category?.color ?? accent }}
                         title={pastTitle(event)}
-                      >
-                        {event.thumbnailUrl || event.imageUrl ? (
-                          <img
-                            src={(event.thumbnailUrl || event.imageUrl)!}
-                            alt=""
-                            className={`h-3.5 w-3.5 shrink-0 rounded-sm ${event.thumbnailUrl ? "object-contain" : "object-cover"}`}
-                          />
-                        ) : (
-                          <span
-                            className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm text-xs ${
-                              darkMode ? "bg-gray-700 text-gray-500" : "bg-gray-100 text-gray-400"
-                            }`}
-                            style={{ fontSize: "7px" }}
-                          >
-                            {event.title.charAt(0)}
+                      />
+                    ))}
+                    {dayEvents.length > (narrow ? 3 : 5) && (
+                      <span className={`text-[10px] leading-none ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
+                        +{dayEvents.length - (narrow ? 3 : 5)}
+                      </span>
+                    )}
+                  </div>
+                )
+              ) : (
+                <div className="space-y-0.5">
+                  {style === "image" ? (
+                    <>
+                      {dayEvents.slice(0, 2).map((event) => (
+                        <button
+                          key={event.id}
+                          onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
+                          className={`flex w-full items-center gap-1 truncate rounded px-0.5 text-left transition-colors ${darkMode ? "hover:bg-gray-700" : "hover:bg-gray-100"}${pastClass(event)}`}
+                          title={pastTitle(event)}
+                        >
+                          {event.thumbnailUrl || event.imageUrl ? (
+                            <img
+                              src={(event.thumbnailUrl || event.imageUrl)!}
+                              alt=""
+                              loading="lazy"
+                              className={`h-4 w-4 shrink-0 rounded-sm ${event.thumbnailUrl ? "object-contain" : "object-cover"}`}
+                            />
+                          ) : (
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: event.category?.color ?? accent }}
+                            />
+                          )}
+                          <span className={`truncate text-[11px] font-medium ${darkMode ? "text-gray-200" : "text-gray-700"}`}>
+                            {event.title}
                           </span>
-                        )}
-                        <span
-                          className={`truncate text-xs font-medium ${
-                            darkMode ? "text-gray-300" : "text-gray-700"
-                          }`}
-                          style={{ fontSize: "10px" }}
+                        </button>
+                      ))}
+                      {dayEvents.length > 2 && (
+                        <p className={`px-1 text-[11px] font-medium ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
+                          +{dayEvents.length - 2} more
+                        </p>
+                      )}
+                    </>
+                  ) : style === "minimal" ? (
+                    <>
+                      {dayEvents.slice(0, 2).map((event) => (
+                        <button
+                          key={event.id}
+                          onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
+                          className={`w-full truncate text-left text-[11px] ${darkMode ? "text-gray-300 hover:text-white" : "text-gray-600 hover:text-gray-900"}${pastClass(event)}`}
+                          title={pastTitle(event)}
                         >
                           {event.title}
-                        </span>
-                      </button>
-                    ))}
-                    {dayEvents.length > 2 && (
-                      <p className={`px-1 text-xs ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
-                        +{dayEvents.length - 2} more
-                      </p>
-                    )}
-                  </>
-                ) : cardStyle === "minimal" ? (
-                  <>
-                    {dayEvents.slice(0, 2).map((event) => (
-                      <button
-                        key={event.id}
-                        onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
-                        className={`w-full truncate text-left ${
-                          darkMode ? "text-gray-400" : "text-gray-500"
-                        }${pastClass(event)}`}
-                        title={pastTitle(event)}
-                        style={{ fontSize: "10px" }}
-                      >
-                        {event.title}
-                      </button>
-                    ))}
-                    {dayEvents.length > 2 && (
-                      <p className={`text-xs ${darkMode ? "text-gray-600" : "text-gray-300"}`}>
-                        +{dayEvents.length - 2}
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    {dayEvents.slice(0, 3).map((event) => (
-                      <button
-                        key={event.id}
-                        onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
-                        className={`w-full truncate rounded px-1.5 py-0.5 text-left text-xs font-medium text-white${pastClass(event)}`}
-                        title={pastTitle(event)}
-                        style={{ backgroundColor: event.category?.color ?? accent }}
-                      >
-                        {event.dateOnly ? event.title : `${formatInZone(event.startAt, "h:mma", zone)} ${event.title}`}
-                      </button>
-                    ))}
-                    {dayEvents.length > 3 && (
-                      <p className={`px-1 text-xs ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
-                        +{dayEvents.length - 3} more
-                      </p>
-                    )}
-                  </>
-                )}
-              </div>
+                        </button>
+                      ))}
+                      {dayEvents.length > 2 && (
+                        <p className={`text-[11px] ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
+                          +{dayEvents.length - 2} more
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {dayEvents.slice(0, 3).map((event) => (
+                        <button
+                          key={event.id}
+                          onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
+                          className={`w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] font-medium transition-[filter] hover:brightness-110${pastClass(event)}`}
+                          title={pastTitle(event)}
+                          style={{ backgroundColor: event.category?.color ?? accent, color: textOn(event.category?.color ?? accent) }}
+                        >
+                          {event.dateOnly ? event.title : `${formatInZone(event.startAt, "h:mma", zone).toLowerCase()} ${event.title}`}
+                        </button>
+                      ))}
+                      {dayEvents.length > 3 && (
+                        <p className={`px-1 text-[11px] font-medium ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
+                          +{dayEvents.length - 3} more
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           );
         })}

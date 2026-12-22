@@ -7,6 +7,7 @@ import { getTenantBySlug } from "@/lib/tenant";
 import { getMergedApprovedEvents } from "@/lib/merged-events";
 import { recordPageView } from "@/lib/page-views";
 import { notFound } from "next/navigation";
+import EmbedFrame from "../calendar/EmbedFrame";
 import EventsList from "./EventsList";
 
 export default async function EventsOnlyPage({
@@ -67,15 +68,17 @@ export default async function EventsOnlyPage({
         // eslint-disable-next-line @next/next/no-page-custom-font
         <link rel="stylesheet" href={fontLink} />
       )}
-      <div className="mx-auto max-w-2xl">
-        <TimeZoneProvider zone={zone}>
-          <EventsList
-            events={events}
-            primaryColor={tenant.primaryColor}
-            darkMode={darkMode}
-          />
-        </TimeZoneProvider>
-      </div>
+      <EmbedFrame padding={48}>
+        <div className="mx-auto max-w-2xl">
+          <TimeZoneProvider zone={zone}>
+            <EventsList
+              events={events}
+              primaryColor={tenant.primaryColor}
+              darkMode={darkMode}
+            />
+          </TimeZoneProvider>
+        </div>
+      </EmbedFrame>
     </div>
   );
 }

@@ -87,7 +87,7 @@ function ToggleRow({
 
 type WidgetType = "calendar" | "events" | "flyers" | "submit";
 type CalView = "list" | "grid";
-type CardStyle = "modern" | "compact" | "image" | "minimal";
+type CardStyle = "modern" | "compact" | "image" | "minimal" | "poster";
 type BgMode = "default" | "transparent" | "dark" | "custom";
 
 export default function EmbedPageClient({
@@ -110,6 +110,8 @@ export default function EmbedPageClient({
   const [hideSearch, setHideSearch] = useState(false);
   const [hideCategories, setHideCategories] = useState(false);
   const [hideSubmit, setHideSubmit] = useState(false);
+  const [hideDateFilters, setHideDateFilters] = useState(false);
+  const [autoHeight, setAutoHeight] = useState(true);
 
   // ── shared appearance ────────────────────────────────────────────────────
   const [bgMode, setBgMode] = useState<BgMode>("default");
@@ -129,6 +131,7 @@ export default function EmbedPageClient({
       if (hideSearch) params.set("hideSearch", "true");
       if (hideCategories) params.set("hideCategories", "true");
       if (hideSubmit) params.set("hideSubmit", "true");
+      if (hideDateFilters) params.set("hideDateFilters", "true");
     }
 
     if (bgMode === "transparent") params.set("bg", "transparent");
@@ -148,7 +151,7 @@ export default function EmbedPageClient({
 
     const qs = params.toString();
     return `${baseUrl}${path}${qs ? `?${qs}` : ""}`;
-  }, [widget, calView, cardStyle, hideHeader, hideSearch, hideCategories, hideSubmit, bgMode, customBg, darkMode, font, slug, baseUrl]);
+  }, [widget, calView, cardStyle, hideHeader, hideSearch, hideCategories, hideSubmit, hideDateFilters, bgMode, customBg, darkMode, font, slug, baseUrl]);
 
   const iframeHeight = widget === "submit" ? 900 : widget === "flyers" ? 500 : 700;
 
@@ -157,7 +160,12 @@ export default function EmbedPageClient({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [iframeUrl, iframeHeight]);
 
-  const snippet = `<iframe\n  src="${iframeUrl}"\n  width="100%"\n  height="${iframeHeight}"\n  frameborder="0"\n  style="border:none; border-radius:12px;"\n></iframe>`;
+  // With auto-fit, embed.js grows the iframe to fit the calendar. Sites that
+  // strip scripts still get the iframe at its fixed height.
+  const fits = autoHeight && (widget === "calendar" || widget === "events");
+  const snippet = fits
+    ? `<iframe\n  src="${iframeUrl}"\n  data-eventful\n  width="100%"\n  height="${iframeHeight}"\n  frameborder="0"\n  title="Event calendar"\n  style="border:none; border-radius:12px;"\n></iframe>\n<script src="${baseUrl}/embed.js" async></script>`
+    : `<iframe\n  src="${iframeUrl}"\n  width="100%"\n  height="${iframeHeight}"\n  frameborder="0"\n  style="border:none; border-radius:12px;"\n></iframe>`;
 
   return (
     <div className="space-y-8">
@@ -209,6 +217,7 @@ export default function EmbedPageClient({
                 { label: "Compact", value: "compact" },
                 { label: "Image", value: "image" },
                 { label: "Minimal", value: "minimal" },
+                { label: "Poster", value: "poster" },
               ]}
             />
           </div>
@@ -239,6 +248,13 @@ export default function EmbedPageClient({
               label="Hide category filter"
               checked={hideCategories}
               onChange={setHideCategories}
+            />
+            <ToggleRow
+              id="hide-date-filters"
+              label="Hide quick date filters"
+              description="Removes the Today, This weekend and Next 7 days buttons above the list."
+              checked={hideDateFilters}
+              onChange={setHideDateFilters}
             />
             <ToggleRow
               id="hide-submit"
@@ -305,6 +321,16 @@ export default function EmbedPageClient({
           />
         </div>
       </div>
+
+      {(widget === "calendar" || widget === "events") && (
+        <ToggleRow
+          id="auto-height"
+          label="Auto-fit height (recommended)"
+          description="Adds a small script so the calendar grows to fit, with no scrolling inside a box. Some site builders remove scripts; the calendar then keeps a fixed height."
+          checked={autoHeight}
+          onChange={setAutoHeight}
+        />
+      )}
 
       {/* ── generated code ────────────────────────────────────────────── */}
       <div className="space-y-3">
