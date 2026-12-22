@@ -8,9 +8,12 @@
 // Writes eval-data/flyers-text.csv: the same rows plus ocr_words and
 // ocr_time (1 when a clock time like "7 PM" or "10:30" shows), keeping rows
 // with at least --min-words words. Pass it to the eval with --csv.
+// Each kept flyer is also saved as eval-data/images/<event_id>.png (at most
+// 2000 px a side), so a Claude Code session can read them itself: see
+// scripts/flyer-eval-claude.md.
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
 import { parseCsv } from "../src/lib/flyer-eval-score";
 
@@ -25,7 +28,7 @@ const minWords = Number(flag("--min-words") ?? 8);
 
 const TIME = /\b(1[0-2]|0?[1-9])(:[0-5]\d)?\s*(a\.?m\.?|p\.?m\.?)|\b([01]?\d|2[0-3]):[0-5]\d\b|\bnoon\b/i;
 
-async function ocr(url: string): Promise<string> {
+async function ocr(url: string, savePath: string): Promise<string> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`image ${res.status}`);
   const png = await sharp(Buffer.from(await res.arrayBuffer()))
@@ -34,6 +37,14 @@ async function ocr(url: string): Promise<string> {
     .grayscale()
     .png()
     .toBuffer();
+  writeFileSync(
+    savePath,
+    await sharp(Buffer.from(await (await fetch(url)).arrayBuffer()))
+      .rotate()
+      .resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true })
+      .png()
+      .toBuffer(),
+  );
   return execFileSync("tesseract", ["stdin", "stdout", "--psm", "11"], {
     input: png,
     maxBuffer: 1 << 24,
@@ -45,11 +56,12 @@ const csvCell = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"
 
 async function main() {
   const rows = parseCsv(readFileSync(csvPath, "utf8"));
+  mkdirSync("eval-data/images", { recursive: true });
   const kept: Record<string, string>[] = [];
   let failed = 0;
   for (const [i, r] of rows.entries()) {
     try {
-      const text = await ocr(r.image_url);
+      const text = await ocr(r.image_url, `eval-data/images/${r.event_id}.png`);
       const words = (text.match(/[A-Za-z]{3,}/g) ?? []).length;
       if (words >= minWords) kept.push({ ...r, ocr_words: String(words), ocr_time: TIME.test(text) ? "1" : "0" });
     } catch {

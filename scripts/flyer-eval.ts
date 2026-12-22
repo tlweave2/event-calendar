@@ -15,6 +15,10 @@
 //   e.g. --configs sonnet,haiku,ollama:qwen2.5vl:7b
 // --max-per-calendar N keeps one big calendar from deciding the score.
 //
+// Score reads made some other way (e.g. a Claude Code session reading the
+// images itself, see scripts/flyer-eval-claude.md), with no API calls:
+//   npx tsx scripts/flyer-eval.ts --csv eval-data/flyers-text.csv --reads eval-data/claude-reads.jsonl
+//
 // Start times are also sorted by why they missed (see checkStart), so events
 // stored wrong by the old time-zone bug don't count against the model.
 //
@@ -91,7 +95,11 @@ function externalConfig(name: string): Config | undefined {
   return openai ? { name, model, openai, params: {} } : undefined;
 }
 
-const configs: Config[] = wanted
+const readsPath = flag("--reads");
+
+const configs: Config[] = readsPath
+  ? [{ name: flag("--name") ?? "claude-session", model: "session", params: {} }]
+  : wanted
   ? wanted.map((w) => CONFIGS.find((c) => c.name === w) ?? externalConfig(w)).filter((c): c is Config => !!c)
   : CONFIGS;
 
@@ -120,6 +128,23 @@ const flyers: Flyer[] = parseCsv(readFileSync(csvPath, "utf8"))
       cost: r.cost,
     },
   }));
+
+if (readsPath) {
+  // One JSON object per line: {"eventId": "...", "fields": {...}} as the prompt asks.
+  const reads = new Map<string, Record<string, unknown>>();
+  for (const line of readFileSync(readsPath, "utf8").split("\n")) {
+    if (!line.trim()) continue;
+    const r = JSON.parse(line) as { eventId: string; fields: Record<string, unknown> };
+    reads.set(r.eventId, r.fields);
+  }
+  const results: Result[] = flyers.map((flyer) => {
+    const fields = reads.get(flyer.eventId);
+    const base = { eventId: flyer.eventId, config: configs[0].name, inputTokens: 0, outputTokens: 0, ms: 0 };
+    return fields ? { ...base, ok: true, ...parseFields(JSON.stringify(fields), flyer) } : { ...base, ok: false, error: "no_read" };
+  });
+  report(results);
+  process.exit(0);
+}
 
 console.log(`${flyers.length} flyers x ${configs.length} setups (${configs.map((c) => c.name).join(", ")}) = ${flyers.length * configs.length} API calls`);
 if (!run) {
@@ -272,8 +297,10 @@ async function pool<T, R>(items: T[], size: number, fn: (item: T) => Promise<R>)
 
 async function main() {
   const jobs = configs.flatMap((config) => flyers.map((flyer) => ({ flyer, config })));
-  const results = await pool(jobs, 4, ({ flyer, config }) => runOne(flyer, config));
+  report(await pool(jobs, 4, ({ flyer, config }) => runOne(flyer, config)));
+}
 
+function report(results: Result[]) {
   const pct = (n: number, d: number) => (d ? `${((100 * n) / d).toFixed(0)}%` : "-");
   const rows = configs.map((config) => {
     const mine = results.filter((r) => r.config === config.name);
