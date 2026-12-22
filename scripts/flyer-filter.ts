@@ -2,8 +2,13 @@
 // Reads each image's text with Tesseract OCR (free, local), so the filter
 // doesn't depend on any of the models being tested.
 //
-//   sudo apt install tesseract-ocr        (once)
+//   Install Tesseract once:
+//     Linux:   sudo apt install tesseract-ocr
+//     Windows: winget install UB-Mannheim.TesseractOCR
 //   npx tsx scripts/flyer-filter.ts [--csv eval-data/flyers.csv] [--min-words 8]
+//
+// Tesseract is found on PATH, in its usual Windows folder, or at TESSERACT_PATH.
+// --no-ocr skips the filter: every image is kept and saved.
 //
 // Writes eval-data/flyers-text.csv: the same rows plus ocr_words and
 // ocr_time (1 when a clock time like "7 PM" or "10:30" shows), keeping rows
@@ -13,7 +18,7 @@
 // scripts/flyer-eval-claude.md.
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
 import { parseCsv } from "../src/lib/flyer-eval-score";
 
@@ -25,6 +30,22 @@ const flag = (name: string) => {
 const csvPath = flag("--csv") ?? "eval-data/flyers.csv";
 const outPath = flag("--out") ?? "eval-data/flyers-text.csv";
 const minWords = Number(flag("--min-words") ?? 8);
+const noOcr = args.includes("--no-ocr");
+
+function findTesseract(): string {
+  if (process.env.TESSERACT_PATH) return process.env.TESSERACT_PATH;
+  const windows = [
+    "C:\\Program Files\\Tesseract-OCR\\tesseract.exe",
+    "C:\\Program Files (x86)\\Tesseract-OCR\\tesseract.exe",
+    `${process.env.LOCALAPPDATA ?? ""}\\Programs\\Tesseract-OCR\\tesseract.exe`,
+  ];
+  if (process.platform === "win32") {
+    const found = windows.find((p) => existsSync(p));
+    if (found) return found;
+  }
+  return "tesseract";
+}
+const tesseract = findTesseract();
 
 const TIME = /\b(1[0-2]|0?[1-9])(:[0-5]\d)?\s*(a\.?m\.?|p\.?m\.?)|\b([01]?\d|2[0-3]):[0-5]\d\b|\bnoon\b/i;
 
@@ -45,7 +66,8 @@ async function ocr(url: string, savePath: string): Promise<string> {
       .png()
       .toBuffer(),
   );
-  return execFileSync("tesseract", ["stdin", "stdout", "--psm", "11"], {
+  if (noOcr) return "";
+  return execFileSync(tesseract, ["stdin", "stdout", "--psm", "11"], {
     input: png,
     maxBuffer: 1 << 24,
     stdio: ["pipe", "pipe", "ignore"],
@@ -55,6 +77,13 @@ async function ocr(url: string, savePath: string): Promise<string> {
 const csvCell = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 
 async function main() {
+  if (!noOcr) {
+    try {
+      execFileSync(tesseract, ["--version"], { stdio: "ignore" });
+    } catch {
+      throw new Error(`Tesseract not found (tried ${tesseract}). Install it, set TESSERACT_PATH, or run with --no-ocr.`);
+    }
+  }
   const rows = parseCsv(readFileSync(csvPath, "utf8"));
   mkdirSync("eval-data/images", { recursive: true });
   const kept: Record<string, string>[] = [];
@@ -63,7 +92,7 @@ async function main() {
     try {
       const text = await ocr(r.image_url, `eval-data/images/${r.event_id}.png`);
       const words = (text.match(/[A-Za-z]{3,}/g) ?? []).length;
-      if (words >= minWords) kept.push({ ...r, ocr_words: String(words), ocr_time: TIME.test(text) ? "1" : "0" });
+      if (noOcr || words >= minWords) kept.push({ ...r, ocr_words: String(words), ocr_time: TIME.test(text) ? "1" : "0" });
     } catch {
       failed++;
     }

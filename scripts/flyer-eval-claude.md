@@ -6,13 +6,14 @@ file, and the eval scores that file the same way it scores API runs.
 
 ## Setup (once)
 
-1. In the Neon SQL editor, run `scripts/flyer-eval-export-all.sql` and download
-   the result as `eval-data/flyers.csv`. (`eval-data/` is not committed: it's
-   customer data.)
-2. `sudo apt install tesseract-ocr`, then
+1. `npx tsx scripts/flyer-eval-export.ts` runs `scripts/flyer-eval-export-all.sql`
+   read-only with DATABASE_URL from `.env` and saves `eval-data/flyers.csv`.
+   (`eval-data/` is not committed: it's customer data.)
+2. Install Tesseract (Linux `sudo apt install tesseract-ocr`, Windows
+   `winget install UB-Mannheim.TesseractOCR`), then
    `npx tsx scripts/flyer-filter.ts`. This keeps only images with writing on
    them, writes `eval-data/flyers-text.csv`, and saves each kept flyer as
-   `eval-data/images/<event_id>.png`.
+   `eval-data/images/<event_id>.png`. Without Tesseract, `--no-ocr` keeps them all.
 
 ## Prompt for the Claude Code session
 
