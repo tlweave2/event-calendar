@@ -79,3 +79,15 @@ test("countedFields only asks for what the flyer shows", async () => {
   assert.ok(!countedFields({ inSeries: true, junk: false }, "match").includes("date"));
   assert.ok(isJunkTitle("gggg") && isJunkTitle("test event") && !isJunkTitle("Black Friday"));
 });
+
+test("scoreClose allows extra words and free-vs-blank cost", async () => {
+  const { scoreClose } = await import("./flyer-eval-score");
+  const s = scoreClose(
+    { title: "Cinco de Mayo Car Show", locationName: "Downtown Manteca", address: "", cost: "Free" },
+    { ...truth, title: "Cinco De Mayo Car Show 2026", locationName: "Downtown Manteca, CA", address: "", cost: "" },
+  );
+  assert.deepEqual(s, { cost: true, title: true, venue: true, address: true });
+  const t = scoreClose({ title: "Winter Concert", cost: "$25" }, { ...truth, title: "Spring Gala", cost: "$20" });
+  assert.equal(t.title, false);
+  assert.equal(t.cost, false);
+});

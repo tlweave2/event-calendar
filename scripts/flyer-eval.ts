@@ -35,6 +35,7 @@ import {
   countedFields,
   isJunkTitle,
   parseCsv,
+  scoreClose,
   scoreFlyer,
   type Field,
   type Label,
@@ -367,17 +368,71 @@ function report(results: Result[]) {
   // Clean score: each field out of only the flyers that can answer it, with
   // junk rows, non-flyers, recurring or multi-date flyers and stored-time
   // artifacts set aside. Uses --labels when given, else the CSV's flags.
+  // End time only counts where the published event has one: a blank end
+  // means the organizer chose not to set one, not that the flyer has none.
+  const byId = new Map(flyers.map((f) => [f.eventId, f]));
+  const counts = (r: Result, f: Field) =>
+    r.counted!.includes(f) && (f !== "end time" || !!byId.get(r.eventId)?.truth.endLocal);
+  const close = (r: Result) => scoreClose(r.fields!, byId.get(r.eventId)!.truth);
   const clean = configs.map((config) => {
     const scored = results.filter((r) => r.config === config.name && r.score && r.counted);
     const row: Record<string, string> = { setup: config.name };
     for (const f of FIELDS) {
-      const counted = scored.filter((r) => r.counted!.includes(f));
+      const counted = scored.filter((r) => counts(r, f));
       row[f] = `${pct(counted.filter((r) => r.score![f]).length, counted.length)} of ${counted.length}`;
+    }
+    for (const f of ["cost", "title", "venue", "address"] as const) {
+      const counted = scored.filter((r) => counts(r, f));
+      row[`${f}~`] = pct(counted.filter((r) => close(r)[f]).length, counted.length);
     }
     return row;
   });
   console.log(labelsPath ? "Clean score (with labels):" : "Clean score (no labels file, so CSV flags only):");
   console.table(clean);
+  console.log("~ close match: extra or missing words allowed, and free equals blank for cost.");
+
+  if (labels.size) {
+    const all = flyers.map((f) => ({ f, l: labels.get(f.eventId) }));
+    const n = (p: (x: { f: Flyer; l?: Label }) => boolean) => all.filter(p).length;
+    console.log("Labels:");
+    console.table({
+      flyers: n((x) => !!x.l?.isFlyer),
+      "not a flyer": n((x) => x.l?.isFlyer === false),
+      unlabeled: n((x) => !x.l),
+      "junk test rows": n((x) => x.f.junk),
+      "shows a date": n((x) => !!x.l?.isFlyer && !!x.l.showsDate),
+      "shows a time": n((x) => !!x.l?.isFlyer && !!x.l.showsTime),
+      recurring: n((x) => !!x.l?.isFlyer && !!x.l.recurring),
+      "several dates": n((x) => !!x.l?.isFlyer && !!x.l.multipleDates),
+      "one date of a series": n((x) => !!x.l?.isFlyer && x.f.inSeries),
+    });
+  }
+
+  // --show-misses N prints up to N misses per field, model vs published, so
+  // you can tell real misreads from scoring problems. Local only: it's customer data.
+  const showMisses = Number(flag("--show-misses") ?? 0);
+  if (showMisses) {
+    const fieldKey: Record<Field, string> = {
+      date: "startAt", "start time": "startAt", "end time": "endAt", cost: "cost",
+      title: "title", venue: "locationName", address: "address",
+    };
+    const truthKey: Record<Field, keyof Truth> = {
+      date: "startLocal", "start time": "startLocal", "end time": "endLocal", cost: "cost",
+      title: "title", venue: "locationName", address: "address",
+    };
+    for (const f of FIELDS) {
+      const misses = results.filter((r) => r.score && r.counted && counts(r, f) && !r.score[f]).slice(0, showMisses);
+      if (!misses.length) continue;
+      console.log(`\nMisses, ${f}:`);
+      console.table(
+        misses.map((r) => ({
+          event: r.eventId.slice(0, 8),
+          model: String(r.fields![fieldKey[f]] ?? "").slice(0, 50),
+          published: String(byId.get(r.eventId)!.truth[truthKey[f]] ?? "").slice(0, 50),
+        })),
+      );
+    }
+  }
 
   mkdirSync("eval-results", { recursive: true });
   const file = `eval-results/${new Date().toISOString().replace(/[:.]/g, "-")}.json`;

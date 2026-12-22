@@ -152,3 +152,43 @@ export function countedFields(
   if (showsTime && startCheck !== "tz_shift" && startCheck !== "no_time_published") out.push("start time", "end time");
   return out;
 }
+
+const STOP = new Set(["the", "a", "an", "at", "and", "of", "in", "on", "for", "with", "to"]);
+const tokens = (s: unknown) =>
+  new Set(
+    loose(s)
+      .split(" ")
+      .filter((w) => w.length > 1 && !STOP.has(w)),
+  );
+
+/** Same words, allowing extra words on one side (e.g. a city added to a venue). */
+function closeWords(a: unknown, b: unknown): boolean {
+  const x = tokens(a);
+  const y = tokens(b);
+  if (!x.size || !y.size) return !x.size && !y.size;
+  const both = [...x].filter((w) => y.has(w)).length;
+  return both / Math.min(x.size, y.size) >= 0.8 || both / new Set([...x, ...y]).size >= 0.5;
+}
+
+const costNumbers = (s: unknown) => (loose(s).match(/\d+(?:\.\d+)?/g) ?? []).map(Number).sort((p, q) => p - q);
+
+/** Cost: "free" and blank count as the same; otherwise the same prices. */
+function closeCost(a: unknown, b: unknown): boolean {
+  const x = costNumbers(a);
+  const y = costNumbers(b);
+  if (!x.length || !y.length) return !x.length && !y.length;
+  return x.length === y.length ? x.every((v, i) => v === y[i]) : x.every((v) => y.includes(v)) || y.every((v) => x.includes(v));
+}
+
+/**
+ * A looser check for the wording fields, since organizers often add or trim
+ * words ("Cinco de Mayo Car Show" vs "Cinco de Mayo Car Show 2026").
+ */
+export function scoreClose(fields: Record<string, unknown>, truth: Truth) {
+  return {
+    cost: closeCost(fields.cost, truth.cost),
+    title: closeWords(fields.title, truth.title),
+    venue: closeWords(fields.locationName, truth.locationName),
+    address: closeWords(fields.address, truth.address),
+  };
+}
