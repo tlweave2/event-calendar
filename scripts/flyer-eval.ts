@@ -8,17 +8,38 @@
 //   3. Real run (calls the Anthropic API and costs money):
 //        npx tsx scripts/flyer-eval.ts --run [--limit 20] [--configs sonnet,haiku-small]
 //
+// Other models, through any OpenAI-compatible endpoint, by name in --configs:
+//   openai:<model>   uses OPENAI_API_KEY (and OPENAI_BASE_URL if set)
+//   gemini:<model>   uses GEMINI_API_KEY on Google's OpenAI-compatible endpoint
+//   ollama:<model>   a local vision model at http://localhost:11434 (no key, no cost)
+//   e.g. --configs sonnet,haiku,ollama:qwen2.5vl:7b
+// --max-per-calendar N keeps one big calendar from deciding the score.
+//
+// Start times are also sorted by why they missed (see checkStart), so events
+// stored wrong by the old time-zone bug don't count against the model.
+//
 // Results are printed and saved to eval-results/<timestamp>.json.
 
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import Anthropic from "@anthropic-ai/sdk";
 import sharp from "sharp";
 import { flyerPrompt, normalizeTimes, scanCost } from "../src/lib/flyer-extraction";
-import { FIELDS, STRICT_FIELDS, parseCsv, scoreFlyer, type Field, type Truth } from "../src/lib/flyer-eval-score";
+import {
+  FIELDS,
+  STRICT_FIELDS,
+  checkStart,
+  parseCsv,
+  scoreFlyer,
+  type Field,
+  type StartCheck,
+  type Truth,
+} from "../src/lib/flyer-eval-score";
 
 type Config = {
   name: string;
   model: string;
+  /** OpenAI-compatible endpoint; unset means the Anthropic API. */
+  openai?: { baseUrl: string; apiKeyEnv?: string };
   /** Longest image side in pixels; undefined sends the original upload. */
   maxSide?: number;
   params: Partial<Anthropic.MessageCreateParamsNonStreaming>;
@@ -53,16 +74,43 @@ const run = args.includes("--run");
 const limit = Number(flag("--limit") ?? Infinity);
 const csvPath = flag("--csv") ?? "eval-data/flyers.csv";
 const wanted = flag("--configs")?.split(",");
-const configs = wanted ? CONFIGS.filter((c) => wanted.includes(c.name)) : CONFIGS;
+const maxPerCalendar = Number(flag("--max-per-calendar") ?? Infinity);
 
-type Flyer = { eventId: string; imageUrl: string; year: number; truth: Truth };
+/** "provider:model" names for models outside the built-in list. */
+function externalConfig(name: string): Config | undefined {
+  const i = name.indexOf(":");
+  if (i < 0) return undefined;
+  const provider = name.slice(0, i);
+  const model = name.slice(i + 1);
+  const endpoints: Record<string, Config["openai"]> = {
+    openai: { baseUrl: process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1", apiKeyEnv: "OPENAI_API_KEY" },
+    gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", apiKeyEnv: "GEMINI_API_KEY" },
+    ollama: { baseUrl: process.env.OLLAMA_BASE_URL ?? "http://localhost:11434/v1" },
+  };
+  const openai = endpoints[provider];
+  return openai ? { name, model, openai, params: {} } : undefined;
+}
 
+const configs: Config[] = wanted
+  ? wanted.map((w) => CONFIGS.find((c) => c.name === w) ?? externalConfig(w)).filter((c): c is Config => !!c)
+  : CONFIGS;
+
+type Flyer = { eventId: string; imageUrl: string; year: number; calendar: string; offsetMin: number; truth: Truth };
+
+const perCalendar = new Map<string, number>();
 const flyers: Flyer[] = parseCsv(readFileSync(csvPath, "utf8"))
+  .filter((r) => {
+    const n = (perCalendar.get(r.tenant ?? "") ?? 0) + 1;
+    perCalendar.set(r.tenant ?? "", n);
+    return n <= maxPerCalendar;
+  })
   .slice(0, limit)
   .map((r) => ({
     eventId: r.event_id,
     imageUrl: r.image_url,
     year: Number(r.scan_year) || new Date().getFullYear(),
+    calendar: r.tenant ?? "",
+    offsetMin: Number(r.offset_min) || 0,
     truth: {
       startLocal: r.start_local,
       endLocal: r.end_local,
@@ -79,7 +127,7 @@ if (!run) {
   process.exit(0);
 }
 
-const client = new Anthropic();
+const client = configs.some((c) => !c.openai) ? new Anthropic() : (undefined as unknown as Anthropic);
 
 type Result = {
   eventId: string;
@@ -88,6 +136,7 @@ type Result = {
   error?: string;
   fields?: Record<string, unknown>;
   score?: Record<Field, boolean>;
+  startCheck?: StartCheck;
   inputTokens: number;
   outputTokens: number;
   ms: number;
@@ -109,11 +158,64 @@ async function loadImage(url: string, maxSide?: number): Promise<{ data: string;
   return { data: small.toString("base64"), mediaType: "image/jpeg" };
 }
 
+/** One call to an OpenAI-compatible chat endpoint; returns the text and token counts. */
+async function callOpenAICompatible(config: Config, image: { data: string; mediaType: string }, prompt: string) {
+  const key = config.openai!.apiKeyEnv ? process.env[config.openai!.apiKeyEnv] : undefined;
+  if (config.openai!.apiKeyEnv && !key) throw new Error(`${config.openai!.apiKeyEnv} is not set`);
+  const res = await fetch(`${config.openai!.baseUrl.replace(/\/$/, "")}/chat/completions`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
+    body: JSON.stringify({
+      model: config.model,
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "image_url", image_url: { url: `data:${image.mediaType};base64,${image.data}` } },
+            { type: "text", text: prompt },
+          ],
+        },
+      ],
+    }),
+  });
+  if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 150)}`);
+  const body = (await res.json()) as {
+    choices?: { message?: { content?: string }; finish_reason?: string }[];
+    usage?: { prompt_tokens?: number; completion_tokens?: number };
+  };
+  return {
+    text: body.choices?.[0]?.message?.content ?? "",
+    stop: body.choices?.[0]?.finish_reason ?? "",
+    inputTokens: body.usage?.prompt_tokens ?? 0,
+    outputTokens: body.usage?.completion_tokens ?? 0,
+  };
+}
+
+function parseFields(text: string, flyer: Flyer) {
+  const fields = normalizeTimes(JSON.parse(text.replace(/```json|```/g, "").trim()));
+  return {
+    fields,
+    score: scoreFlyer(fields, flyer.truth),
+    startCheck: checkStart(fields.startAt, flyer.truth, flyer.offsetMin),
+  };
+}
+
 async function runOne(flyer: Flyer, config: Config): Promise<Result> {
   const base = { eventId: flyer.eventId, config: config.name, inputTokens: 0, outputTokens: 0 };
   const started = Date.now();
   try {
     const image = await loadImage(flyer.imageUrl, config.maxSide);
+    if (config.openai) {
+      const out = await callOpenAICompatible(config, image, flyerPrompt(flyer.year));
+      const usage = { inputTokens: out.inputTokens, outputTokens: out.outputTokens };
+      const ms = Date.now() - started;
+      if (out.stop === "length") return { ...base, ...usage, ms, ok: false, error: "max_tokens" };
+      try {
+        return { ...base, ...usage, ms, ok: true, ...parseFields(out.text, flyer) };
+      } catch {
+        return { ...base, ...usage, ms, ok: false, error: "unparseable_response" };
+      }
+    }
     const response = await client.messages.create({
       max_tokens: 4000,
       ...config.params,
@@ -142,8 +244,7 @@ async function runOne(flyer: Flyer, config: Config): Promise<Result> {
     }
     const text = response.content.find((b) => b.type === "text")?.text ?? "";
     try {
-      const fields = normalizeTimes(JSON.parse(text.replace(/```json|```/g, "").trim()));
-      return { ...base, ...usage, ms, ok: true, fields, score: scoreFlyer(fields, flyer.truth) };
+      return { ...base, ...usage, ms, ok: true, ...parseFields(text, flyer) };
     } catch {
       return { ...base, ...usage, ms, ok: false, error: "unparseable_response" };
     }
@@ -183,7 +284,14 @@ async function main() {
       row[STRICT_FIELDS.includes(f) ? f : `${f}*`] = pct(scored.filter((r) => r.score![f]).length, mine.length);
     }
     row.failed = String(mine.length - scored.length);
-    row["$/flyer"] = (cost / Math.max(mine.length, 1)).toFixed(5);
+    // Start time with stored-data artifacts set aside (see checkStart).
+    const checks = scored.map((r) => r.startCheck);
+    const fair = checks.filter((c) => c === "match" || c === "miss" || c === "date_only").length;
+    row["start (fair)"] = pct(checks.filter((c) => c === "match" || c === "date_only").length, fair);
+    row["tz/no-time skipped"] = String(checks.filter((c) => c === "tz_shift" || c === "no_time_published").length);
+    row["$/flyer"] = config.openai && config.openai.apiKeyEnv === undefined
+      ? "0 (local)"
+      : (cost / Math.max(mine.length, 1)).toFixed(5);
     row["avg sec"] = (mine.reduce((s, r) => s + r.ms, 0) / Math.max(mine.length, 1) / 1000).toFixed(1);
     return row;
   });

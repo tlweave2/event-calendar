@@ -80,3 +80,37 @@ export function parseCsv(text: string): Record<string, string>[] {
   if (!header) return [];
   return body.map((r) => Object.fromEntries(header.map((h, i) => [h.trim(), r[i] ?? ""])));
 }
+
+/**
+ * Why a start time didn't match, so bugs in the stored data aren't counted as
+ * model misses:
+ * - "match": same date and time.
+ * - "tz_shift": off by exactly the calendar's UTC offset, or a whole multiple
+ *   of it. Events saved before the Dec 20, 2026 time-zone fix could be stored
+ *   that way (flyer import read times as UTC; each admin edit moved them).
+ * - "no_time_published": published at midnight with no end time, which events
+ *   that had no set time were saved as before date-only events existed.
+ * - "date_only": the published event has no time, and the model gave the date.
+ * - "miss": anything else, a real disagreement.
+ */
+export type StartCheck = "match" | "tz_shift" | "no_time_published" | "date_only" | "miss";
+
+const toMinutes = (s: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/.exec(s);
+  if (!m) return null;
+  return Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0)) / 60000;
+};
+
+export function checkStart(modelStart: unknown, truth: Truth, offsetMinutes: number): StartCheck {
+  const start = str(modelStart);
+  if (start === truth.startLocal) return "match";
+  if (truth.startLocal.length === 10) return start.slice(0, 10) === truth.startLocal ? "date_only" : "miss";
+  if (truth.startLocal.endsWith("T00:00") && !truth.endLocal) {
+    if (start.slice(0, 10) === truth.startLocal.slice(0, 10)) return "no_time_published";
+  }
+  const a = toMinutes(start);
+  const b = toMinutes(truth.startLocal);
+  if (a === null || b === null || start.length !== 16 || !offsetMinutes) return "miss";
+  const diff = b - a;
+  return diff !== 0 && diff % offsetMinutes === 0 && Math.abs(diff / offsetMinutes) <= 3 ? "tz_shift" : "miss";
+}

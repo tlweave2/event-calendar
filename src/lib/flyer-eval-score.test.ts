@@ -49,3 +49,19 @@ test("parses quoted CSV fields with commas, quotes and newlines", () => {
     { a: "2", b: "", c: "z" },
   ]);
 });
+
+test("checkStart separates time-zone artifacts from real misses", async () => {
+  const { checkStart } = await import("./flyer-eval-score");
+  const t: Truth = { ...truth, startLocal: "2027-01-10T14:00" };
+  assert.equal(checkStart("2027-01-10T14:00", t, -300), "match");
+  // Stored as if 7 PM were UTC, then shown in Eastern time: 5 hours earlier.
+  assert.equal(checkStart("2027-01-10T19:00", t, -300), "tz_shift");
+  // Two bad admin saves: 10 hours.
+  assert.equal(checkStart("2027-01-11T00:00", t, -300), "tz_shift");
+  assert.equal(checkStart("2027-01-10T15:00", t, -300), "miss");
+  const midnight: Truth = { ...truth, startLocal: "2027-01-10T00:00", endLocal: "" };
+  assert.equal(checkStart("2027-01-10T18:00", midnight, -300), "no_time_published");
+  const dateOnly: Truth = { ...truth, startLocal: "2027-01-10" };
+  assert.equal(checkStart("2027-01-10T18:00", dateOnly, -300), "date_only");
+  assert.equal(checkStart("2027-01-11", dateOnly, -300), "miss");
+});
