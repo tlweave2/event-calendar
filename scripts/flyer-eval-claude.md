@@ -26,10 +26,33 @@ file, and the eval scores that file the same way it scores API runs.
 > Skip the description. Work in batches with subagents if that's faster, and
 > skip any event_id already in the file so the job can be resumed.
 
+## Label pass (separate from the reading)
+
+The OCR filter is strict (it kept 125 of 456 in the first run), and logos,
+recurring "every Tuesday" flyers and multi-date flyers can't be scored on a
+single published date. So label each image in a separate pass, by a session
+or subagent that never sees the reads:
+
+> For each image in eval-data/images, write one line to eval-data/labels.jsonl:
+> {"eventId": "<file name without .png>", "isFlyer": <true if it advertises
+> an event with readable details, false for a logo, photo or plain graphic>,
+> "showsDate": <a specific date is printed>, "showsTime": <a clock time is
+> printed>, "recurring": <it says every week/month instead of one date>,
+> "multipleDates": <it lists more than one date>}. Look only at the image.
+
+To use every image, run the filter with `--no-ocr`, then the label pass, then
+the reading prompt above (it skips flyers already read).
+
 ## Score it
 
     npx tsx scripts/flyer-eval.ts --csv eval-data/flyers-text.csv \
-      --reads eval-data/claude-reads.jsonl --name claude-code
+      --reads eval-data/claude-reads.jsonl --name claude-code \
+      --labels eval-data/labels.jsonl
+
+The second table, the clean score, counts each field only on flyers that can
+answer it: no junk test rows, no non-flyers, no recurring or multi-date flyers
+for the date, and no times stored wrong by the old time-zone bug. Without
+--labels it falls back to the CSV's series and OCR flags.
 
 Add `--max-per-calendar 40` to keep the biggest calendar from deciding the
 score. Compare with API or local models on the same file, for example

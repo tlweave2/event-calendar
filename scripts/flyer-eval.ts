@@ -32,9 +32,12 @@ import {
   FIELDS,
   STRICT_FIELDS,
   checkStart,
+  countedFields,
+  isJunkTitle,
   parseCsv,
   scoreFlyer,
   type Field,
+  type Label,
   type StartCheck,
   type Truth,
 } from "../src/lib/flyer-eval-score";
@@ -103,7 +106,29 @@ const configs: Config[] = readsPath
   ? wanted.map((w) => CONFIGS.find((c) => c.name === w) ?? externalConfig(w)).filter((c): c is Config => !!c)
   : CONFIGS;
 
-type Flyer = { eventId: string; imageUrl: string; year: number; calendar: string; offsetMin: number; truth: Truth };
+type Flyer = {
+  eventId: string;
+  imageUrl: string;
+  year: number;
+  calendar: string;
+  offsetMin: number;
+  inSeries: boolean;
+  junk: boolean;
+  ocrTime?: boolean;
+  truth: Truth;
+};
+
+// Optional labels from a separate pass (one JSON object per line:
+// {"eventId": "...", "isFlyer": true, "showsDate": true, ...}); see Label.
+const labels = new Map<string, Label>();
+const labelsPath = flag("--labels");
+if (labelsPath) {
+  for (const line of readFileSync(labelsPath, "utf8").split("\n")) {
+    if (!line.trim()) continue;
+    const { eventId, ...label } = JSON.parse(line) as Label & { eventId: string };
+    labels.set(eventId, label);
+  }
+}
 
 const perCalendar = new Map<string, number>();
 const flyers: Flyer[] = parseCsv(readFileSync(csvPath, "utf8"))
@@ -119,6 +144,9 @@ const flyers: Flyer[] = parseCsv(readFileSync(csvPath, "utf8"))
     year: Number(r.scan_year) || new Date().getFullYear(),
     calendar: r.tenant ?? "",
     offsetMin: Number(r.offset_min) || 0,
+    inSeries: r.in_series === "1",
+    junk: isJunkTitle(r.title ?? ""),
+    ocrTime: r.ocr_time === undefined ? undefined : r.ocr_time === "1",
     truth: {
       startLocal: r.start_local,
       endLocal: r.end_local,
@@ -162,6 +190,8 @@ type Result = {
   fields?: Record<string, unknown>;
   score?: Record<Field, boolean>;
   startCheck?: StartCheck;
+  /** Fields that count in the clean score (see countedFields). */
+  counted?: Field[];
   inputTokens: number;
   outputTokens: number;
   ms: number;
@@ -218,10 +248,12 @@ async function callOpenAICompatible(config: Config, image: { data: string; media
 
 function parseFields(text: string, flyer: Flyer) {
   const fields = normalizeTimes(JSON.parse(text.replace(/```json|```/g, "").trim()));
+  const startCheck = checkStart(fields.startAt, flyer.truth, flyer.offsetMin);
   return {
     fields,
     score: scoreFlyer(fields, flyer.truth),
-    startCheck: checkStart(fields.startAt, flyer.truth, flyer.offsetMin),
+    startCheck,
+    counted: countedFields({ ...flyer, label: labels.get(flyer.eventId) }, startCheck),
   };
 }
 
@@ -326,9 +358,24 @@ function report(results: Result[]) {
   console.table(rows);
   console.log("* wording fields lean toward the production model's guesses; judge mainly on the others.");
 
+  // Clean score: each field out of only the flyers that can answer it, with
+  // junk rows, non-flyers, recurring or multi-date flyers and stored-time
+  // artifacts set aside. Uses --labels when given, else the CSV's flags.
+  const clean = configs.map((config) => {
+    const scored = results.filter((r) => r.config === config.name && r.score && r.counted);
+    const row: Record<string, string> = { setup: config.name };
+    for (const f of FIELDS) {
+      const counted = scored.filter((r) => r.counted!.includes(f));
+      row[f] = `${pct(counted.filter((r) => r.score![f]).length, counted.length)} of ${counted.length}`;
+    }
+    return row;
+  });
+  console.log(labelsPath ? "Clean score (with labels):" : "Clean score (no labels file, so CSV flags only):");
+  console.table(clean);
+
   mkdirSync("eval-results", { recursive: true });
   const file = `eval-results/${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
-  writeFileSync(file, JSON.stringify({ configs, rows, results }, null, 2));
+  writeFileSync(file, JSON.stringify({ configs, rows, clean, results }, null, 2));
   console.log(`Saved ${file}`);
 }
 

@@ -114,3 +114,41 @@ export function checkStart(modelStart: unknown, truth: Truth, offsetMinutes: num
   const diff = b - a;
   return diff !== 0 && diff % offsetMinutes === 0 && Math.abs(diff / offsetMinutes) <= 3 ? "tz_shift" : "miss";
 }
+
+/**
+ * What a separate labeling pass says a flyer image can answer, so the score
+ * only asks for what the flyer shows. See scripts/flyer-eval-claude.md.
+ */
+export type Label = {
+  isFlyer: boolean; // false for logos, photos and images with no event details
+  showsDate: boolean;
+  showsTime: boolean;
+  recurring: boolean; // "Every Tuesday": the published row is one occurrence
+  multipleDates: boolean; // several dates; the published row is one of them
+};
+
+/** Test rows like "test event", "gggg" or "trff". */
+export function isJunkTitle(title: string): boolean {
+  const t = title.trim();
+  return t.length < 5 || /\btest\b/i.test(t);
+}
+
+/**
+ * The fields that count for one flyer in the clean score: nothing for junk
+ * rows or non-flyers; the date only when the flyer shows one date; times only
+ * when it also shows a time and the stored time isn't a known artifact.
+ */
+export function countedFields(
+  info: { label?: Label; inSeries: boolean; junk: boolean; ocrTime?: boolean },
+  startCheck: StartCheck | undefined,
+): Field[] {
+  const { label } = info;
+  if (info.junk || label?.isFlyer === false) return [];
+  const out: Field[] = ["cost", "title", "venue", "address"];
+  const dateOk = !info.inSeries && (label ? label.showsDate && !label.recurring && !label.multipleDates : true);
+  if (!dateOk) return out;
+  out.push("date");
+  const showsTime = label ? label.showsTime : info.ocrTime !== false;
+  if (showsTime && startCheck !== "tz_shift" && startCheck !== "no_time_published") out.push("start time", "end time");
+  return out;
+}

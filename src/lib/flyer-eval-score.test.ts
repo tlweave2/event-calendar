@@ -65,3 +65,17 @@ test("checkStart separates time-zone artifacts from real misses", async () => {
   assert.equal(checkStart("2027-01-10T18:00", dateOnly, -300), "date_only");
   assert.equal(checkStart("2027-01-11", dateOnly, -300), "miss");
 });
+
+test("countedFields only asks for what the flyer shows", async () => {
+  const { countedFields, isJunkTitle } = await import("./flyer-eval-score");
+  const label = { isFlyer: true, showsDate: true, showsTime: true, recurring: false, multipleDates: false };
+  assert.deepEqual(countedFields({ label, inSeries: false, junk: false }, "match").sort(), [
+    "address", "cost", "date", "end time", "start time", "title", "venue",
+  ]);
+  assert.deepEqual(countedFields({ label: { ...label, isFlyer: false }, inSeries: false, junk: false }, "match"), []);
+  assert.ok(!countedFields({ label: { ...label, recurring: true }, inSeries: false, junk: false }, "match").includes("date"));
+  assert.ok(!countedFields({ label: { ...label, showsTime: false }, inSeries: false, junk: false }, "miss").includes("start time"));
+  assert.ok(!countedFields({ label, inSeries: false, junk: false }, "tz_shift").includes("start time"));
+  assert.ok(!countedFields({ inSeries: true, junk: false }, "match").includes("date"));
+  assert.ok(isJunkTitle("gggg") && isJunkTitle("test event") && !isJunkTitle("Black Friday"));
+});
