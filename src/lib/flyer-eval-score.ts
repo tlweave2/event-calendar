@@ -125,6 +125,11 @@ export type Label = {
   showsTime: boolean;
   recurring: boolean; // "Every Tuesday": the published row is one occurrence
   multipleDates: boolean; // several dates; the published row is one of them
+  // Which other fields are printed on the flyer (newer label files only).
+  showsEndTime?: boolean;
+  showsCost?: boolean;
+  showsVenue?: boolean;
+  showsAddress?: boolean;
 };
 
 /** Test rows like "test event", "gggg" or "trff". */
@@ -144,21 +149,38 @@ export function countedFields(
 ): Field[] {
   const { label } = info;
   if (info.junk || label?.isFlyer === false) return [];
-  const out: Field[] = ["cost", "title", "venue", "address"];
+  const out: Field[] = ["title"];
+  if (label?.showsCost !== false) out.push("cost");
+  if (label?.showsVenue !== false) out.push("venue");
+  if (label?.showsAddress !== false) out.push("address");
   const dateOk = !info.inSeries && (label ? label.showsDate && !label.recurring && !label.multipleDates : true);
   if (!dateOk) return out;
   out.push("date");
   const showsTime = label ? label.showsTime : info.ocrTime !== false;
-  if (showsTime && startCheck !== "tz_shift" && startCheck !== "no_time_published") out.push("start time", "end time");
+  if (showsTime && startCheck !== "tz_shift" && startCheck !== "no_time_published") {
+    out.push("start time");
+    if (label?.showsEndTime !== false) out.push("end time");
+  }
   return out;
 }
 
-const STOP = new Set(["the", "a", "an", "at", "and", "of", "in", "on", "for", "with", "to"]);
+const STOP = new Set(["the", "a", "an", "at", "and", "of", "in", "on", "for", "with", "to", "presents"]);
+const ABBREV: Record<string, string> = {
+  st: "street", ave: "avenue", av: "avenue", blvd: "boulevard", rd: "road", dr: "drive", ln: "lane",
+  ct: "court", hwy: "highway", pkwy: "parkway", pl: "place", sq: "square", ne: "northeast", nw: "northwest",
+  se: "southeast", sw: "southwest", n: "north", s: "south", e: "east", w: "west", mt: "mount", ft: "fort",
+  co: "company", ctr: "center", centre: "center", "&": "and",
+};
+/** Words for a close match: no case, punctuation, years, ordinals or common abbreviations. */
 const tokens = (s: unknown) =>
   new Set(
-    loose(s)
+    (typeof s === "string" ? s : "")
+      .toLowerCase()
+      .replace(/\b(u)\.?\s?(s)\.?(?=\s|$)/g, "us") // U.S, U.S., U S -> us
+      .replace(/[^a-z0-9&]+/g, " ")
       .split(" ")
-      .filter((w) => w.length > 1 && !STOP.has(w)),
+      .map((w) => ABBREV[w] ?? w)
+      .filter((w) => w && !STOP.has(w) && !/^(19|20)\d\d$/.test(w) && !/^\d+(st|nd|rd|th)$/.test(w)),
   );
 
 /** Same words, allowing extra words on one side (e.g. a city added to a venue). */
@@ -166,6 +188,11 @@ function closeWords(a: unknown, b: unknown): boolean {
   const x = tokens(a);
   const y = tokens(b);
   if (!x.size || !y.size) return !x.size && !y.size;
+  if (x.size === 1 || y.size === 1) {
+    // One word on a side ("Bothell" vs "UW Bothell") matches if the other has it.
+    const [one, other] = x.size === 1 ? [x, y] : [y, x];
+    if (other.has([...one][0])) return true;
+  }
   const both = [...x].filter((w) => y.has(w)).length;
   return both / Math.min(x.size, y.size) >= 0.8 || both / new Set([...x, ...y]).size >= 0.5;
 }

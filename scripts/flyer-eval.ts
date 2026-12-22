@@ -371,8 +371,33 @@ function report(results: Result[]) {
   // End time only counts where the published event has one: a blank end
   // means the organizer chose not to set one, not that the flyer has none.
   const byId = new Map(flyers.map((f) => [f.eventId, f]));
-  const counts = (r: Result, f: Field) =>
-    r.counted!.includes(f) && (f !== "end time" || !!byId.get(r.eventId)?.truth.endLocal);
+  // A field the model left blank while the published event has a value was
+  // most likely added later by the organizer, not printed on the flyer. When
+  // the labels don't say whether the flyer shows that field, it's set aside
+  // and counted separately instead of as a miss.
+  const fieldKey: Record<Field, string> = {
+    date: "startAt", "start time": "startAt", "end time": "endAt", cost: "cost",
+    title: "title", venue: "locationName", address: "address",
+  };
+  const truthKey: Record<Field, keyof Truth> = {
+    date: "startLocal", "start time": "startLocal", "end time": "endLocal", cost: "cost",
+    title: "title", venue: "locationName", address: "address",
+  };
+  const labelKey: Partial<Record<Field, keyof Label>> = {
+    "end time": "showsEndTime", cost: "showsCost", venue: "showsVenue", address: "showsAddress",
+  };
+  const addedLater = (r: Result, f: Field) => {
+    const k = labelKey[f];
+    if (!k || labels.get(r.eventId)?.[k] !== undefined) return false;
+    const model = String(r.fields?.[fieldKey[f]] ?? "").trim();
+    return !model && !!String(byId.get(r.eventId)?.truth[truthKey[f]] ?? "").trim();
+  };
+  const counts = (r: Result, f: Field) => {
+    const t = byId.get(r.eventId)?.truth;
+    if (!r.counted!.includes(f) || addedLater(r, f)) return false;
+    // End time only where the published event has a real end (not blank, not equal to the start).
+    return f !== "end time" || (!!t?.endLocal && t.endLocal !== t.startLocal);
+  };
   const close = (r: Result) => scoreClose(r.fields!, byId.get(r.eventId)!.truth);
   const clean = configs.map((config) => {
     const scored = results.filter((r) => r.config === config.name && r.score && r.counted);
@@ -385,6 +410,10 @@ function report(results: Result[]) {
       const counted = scored.filter((r) => counts(r, f));
       row[`${f}~`] = pct(counted.filter((r) => close(r)[f]).length, counted.length);
     }
+    const later = (["end time", "cost", "venue", "address"] as Field[])
+      .map((f) => `${f} ${scored.filter((r) => r.counted!.includes(f) && addedLater(r, f)).length}`)
+      .join(", ");
+    row["set aside: blank read, published filled"] = later;
     return row;
   });
   console.log(labelsPath ? "Clean score (with labels):" : "Clean score (no labels file, so CSV flags only):");
@@ -412,16 +441,11 @@ function report(results: Result[]) {
   // you can tell real misreads from scoring problems. Local only: it's customer data.
   const showMisses = Number(flag("--show-misses") ?? 0);
   if (showMisses) {
-    const fieldKey: Record<Field, string> = {
-      date: "startAt", "start time": "startAt", "end time": "endAt", cost: "cost",
-      title: "title", venue: "locationName", address: "address",
-    };
-    const truthKey: Record<Field, keyof Truth> = {
-      date: "startLocal", "start time": "startLocal", "end time": "endLocal", cost: "cost",
-      title: "title", venue: "locationName", address: "address",
-    };
     for (const f of FIELDS) {
-      const misses = results.filter((r) => r.score && r.counted && counts(r, f) && !r.score[f]).slice(0, showMisses);
+      const closeOk = (r: Result) => f in close(r) && close(r)[f as "cost" | "title" | "venue" | "address"];
+      const misses = results
+        .filter((r) => r.score && r.counted && counts(r, f) && !r.score[f] && !closeOk(r))
+        .slice(0, showMisses);
       if (!misses.length) continue;
       console.log(`\nMisses, ${f}:`);
       console.table(

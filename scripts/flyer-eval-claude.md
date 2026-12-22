@@ -34,11 +34,15 @@ single published date. So label each image in a separate pass, by a session
 or subagent that never sees the reads:
 
 > For each image in eval-data/images, write one line to eval-data/labels.jsonl:
-> {"eventId": "<file name without .png>", "isFlyer": <true if it advertises
-> an event with readable details, false for a logo, photo or plain graphic>,
-> "showsDate": <a specific date is printed>, "showsTime": <a clock time is
-> printed>, "recurring": <it says every week/month instead of one date>,
-> "multipleDates": <it lists more than one date>}. Look only at the image.
+> {"eventId": "<file name without .png>", "isFlyer": <true if the image shows
+> any event detail in text, like a name, date, time, place or price; false
+> only for a photo, logo or graphic with no such text>, "showsDate": <a
+> specific date is printed>, "showsTime": <a start time is printed>,
+> "showsEndTime": <an end time is printed>, "showsCost": <a price, "free" or
+> admission is printed>, "showsVenue": <a venue or place name is printed>,
+> "showsAddress": <a street address is printed>, "recurring": <it says every
+> week/month instead of one date>, "multipleDates": <it lists more than one
+> date>}. Look only at the image.
 
 To use every image, run the filter with `--no-ocr`, then the label pass, then
 the reading prompt above (it skips flyers already read).

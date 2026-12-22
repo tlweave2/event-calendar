@@ -91,3 +91,23 @@ test("scoreClose allows extra words and free-vs-blank cost", async () => {
   assert.equal(t.title, false);
   assert.equal(t.cost, false);
 });
+
+test("close match ignores abbreviations, years and ordinals", async () => {
+  const { scoreClose } = await import("./flyer-eval-score");
+  const s = scoreClose(
+    { title: "US Biotech Day", locationName: "UW Bothell", address: "7305 Navigation Blvd.", cost: "" },
+    { ...truth, title: "The 3rd U.S Biotech Day 2026", locationName: "Bothell", address: "7305 NAVIGATION Boulevard", cost: "" },
+  );
+  assert.deepEqual(s, { cost: true, title: true, venue: true, address: true });
+});
+
+test("labels can say a field isn't on the flyer", async () => {
+  const { countedFields } = await import("./flyer-eval-score");
+  const label = {
+    isFlyer: true, showsDate: true, showsTime: true, recurring: false, multipleDates: false,
+    showsEndTime: false, showsCost: false, showsVenue: true, showsAddress: false,
+  };
+  assert.deepEqual(countedFields({ label, inSeries: false, junk: false }, "match").sort(), [
+    "date", "start time", "title", "venue",
+  ]);
+});
