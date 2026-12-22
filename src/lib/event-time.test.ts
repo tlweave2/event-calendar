@@ -174,6 +174,13 @@ test("an event with no set time shows only its date", () => {
   assert.equal(formatEventStart(lantern, "MMM d · h:mm a", NY), "Dec 17 · 6:00 PM");
 });
 
+test("a time-only pattern on an event with no set time is empty, not a crash", () => {
+  // The admin queue and public calendar ask for just the time ("h:mm a")
+  // alongside the date, shown separately. For a date-only event that strips
+  // to an empty pattern, which must not be handed to the date library.
+  assert.equal(formatEventStart(dateOnlyJan10, "h:mm a", NY), "");
+});
+
 test("an event with no set time stays upcoming through the end of its day", () => {
   assert.equal(isUpcoming(dateOnlyJan10, new Date("2027-01-11T04:30:00Z"), NY), true); // 11:30 PM Jan 10 NY
   assert.equal(isUpcoming(dateOnlyJan10, new Date("2027-01-11T05:30:00Z"), NY), false);

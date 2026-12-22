@@ -132,7 +132,9 @@ export function formatEventStart(
   pattern: string,
   zone?: string,
 ): string {
-  return formatInZone(event.startAt, event.dateOnly ? withoutTime(pattern) : pattern, zone);
+  const effectivePattern = event.dateOnly ? withoutTime(pattern) : pattern;
+  if (!effectivePattern) return "";
+  return formatInZone(event.startAt, effectivePattern, zone);
 }
 
 /**
