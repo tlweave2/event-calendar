@@ -2,22 +2,20 @@
 
 import Link from "next/link";
 import { formatCost } from "@/lib/format";
-import { useMemo, useState } from "react";
-import { isToday } from "date-fns";
-import { Search, X } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { useMemo, useState, type ReactNode } from "react";
+import { isToday, isTomorrow } from "date-fns";
+import { CalendarDays, ChevronDown, Clock, MapPin, Plus, Search, Ticket, X } from "lucide-react";
 import CalendarGrid from "./CalendarGrid";
 import EventModal from "./EventModal";
 import ImageLightbox from "./ImageLightbox";
 import { flyerDownloadHref } from "@/lib/flyer-download";
 import FlyerGallery from "./FlyerGallery";
-import { dayKey, dayLabel, eventTimeRange, formatEventStart, formatInZone, inZone, isUpcoming } from "@/lib/event-time";
+import { dayKey, eventTimeRange, formatEventStart, formatInZone, inZone, isUpcoming } from "@/lib/event-time";
 import { DATE_RANGES, groupByDay, inDateRange, type DateRange } from "@/lib/embed-filters";
+import { accentFor, textOn, withAlpha, type CardStyle } from "@/lib/embed-styles";
 import { useTimeZone } from "@/lib/time-zone-context";
 
 type ViewMode = "list" | "grid";
-import { accentFor, textOn, type CardStyle } from "@/lib/embed-styles";
 
 /** How many list events show before "Show more". */
 const PAGE_SIZE = 30;
@@ -40,6 +38,33 @@ type CalendarEvent = {
   thumbnailUrl?: string | null;
   category: Category | null;
 };
+
+/** Colors shared by the list's pieces, for light and dark mode. */
+function palette(darkMode: boolean) {
+  return darkMode
+    ? {
+        title: "text-gray-50",
+        body: "text-gray-300",
+        muted: "text-gray-400",
+        faint: "text-gray-500",
+        icon: "text-gray-500",
+        card: "border-white/10 bg-gray-800/70",
+        cardHover: "hover:border-white/20 hover:bg-gray-800",
+        field: "border-white/10 bg-gray-800 text-gray-100 placeholder:text-gray-500",
+        track: "bg-white/5",
+      }
+    : {
+        title: "text-gray-900",
+        body: "text-gray-700",
+        muted: "text-gray-500",
+        faint: "text-gray-400",
+        icon: "text-gray-400",
+        card: "border-gray-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]",
+        cardHover: "hover:border-gray-300 hover:shadow-[0_6px_20px_-6px_rgba(16,24,40,0.15)]",
+        field: "border-gray-200 bg-white text-gray-900 placeholder:text-gray-400",
+        track: "bg-gray-100",
+      };
+}
 
 export default function CalendarView({
   events,
@@ -116,7 +141,7 @@ export default function CalendarView({
     [filtered, zone, dateRange, now],
   );
 
-  // Only offer categories that have upcoming events, with how many each has.
+  // Only offer categories that have upcoming events.
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const e of upcomingEvents) {
@@ -137,16 +162,17 @@ export default function CalendarView({
 
   const accent = accentFor(primaryColor ?? "#2563eb", darkMode);
   const onAccent = textOn(accent);
-  const muted = darkMode ? "text-gray-400" : "text-gray-500";
+  const c = palette(darkMode);
 
   if (events.length === 0) {
     return (
-      <div className={`py-20 text-center ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
-        <p className="text-lg">{emptyStateMessage || "No upcoming events"}</p>
+      <div className={`rounded-2xl border px-6 py-20 text-center ${c.card}`}>
+        <CalendarDays className={`mx-auto mb-3 h-8 w-8 ${c.icon}`} aria-hidden="true" />
+        <p className={`text-base font-medium ${c.title}`}>{emptyStateMessage || "No upcoming events"}</p>
         {!hideSubmit && (
           <a
             href={`/embed/${tenantSlug}/submit`}
-            className="mt-4 inline-block text-sm underline"
+            className="mt-3 inline-block text-sm font-medium underline-offset-4 hover:underline"
             style={{ color: accent }}
           >
             Submit an event
@@ -157,16 +183,18 @@ export default function CalendarView({
   }
 
   const listKey = `${view}|${filterKey}`;
+  const showDateTabs = view === "list" && !hideDateFilters;
+  const showCategories = !hideCategories && usedCategories.length > 0;
 
   return (
-    <div className="space-y-5">
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+    <div className="space-y-6">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2.5">
           {!hideSearch && (
-            <div className="relative min-w-0 flex-1 basis-56 sm:max-w-xs">
+            <div className="relative min-w-0 flex-1 basis-56">
               <Search
                 aria-hidden="true"
-                className={`pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 ${darkMode ? "text-gray-500" : "text-gray-400"}`}
+                className={`pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 ${c.icon}`}
               />
               <input
                 type="search"
@@ -174,19 +202,15 @@ export default function CalendarView({
                 aria-label="Search events"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className={`h-10 w-full rounded-full border pr-9 pl-9 text-sm outline-none transition-shadow focus:ring-2 [&::-webkit-search-cancel-button]:hidden ${
-                  darkMode
-                    ? "border-gray-700 bg-gray-800 text-gray-100 placeholder:text-gray-500"
-                    : "border-gray-200 bg-white text-gray-900 placeholder:text-gray-400"
-                }`}
-                style={{ ["--tw-ring-color" as string]: `${accent}55` }}
+                className={`h-10 w-full rounded-xl border pr-9 pl-10 text-sm outline-none transition-shadow focus:ring-4 [&::-webkit-search-cancel-button]:hidden ${c.field}`}
+                style={{ ["--tw-ring-color" as string]: withAlpha(accent, 0.18) }}
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
                   aria-label="Clear search"
-                  className={`absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full ${darkMode ? "text-gray-400 hover:bg-gray-700" : "text-gray-400 hover:bg-gray-100"}`}
+                  className={`absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full ${darkMode ? "text-gray-400 hover:bg-white/10" : "text-gray-400 hover:bg-gray-100"}`}
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -194,25 +218,16 @@ export default function CalendarView({
             </div>
           )}
 
-          {!hideSubmit && (
-            <a
-              href={`/embed/${tenantSlug}/submit`}
-              className="inline-flex h-10 items-center rounded-full border px-4 text-sm font-medium transition-colors hover:opacity-80"
-              style={{ color: accent, borderColor: `${accent}66` }}
-            >
-              + Submit an event
-            </a>
-          )}
-
+          <div className={`flex gap-2.5 max-sm:w-full ${hideSearch ? "" : "sm:ml-auto"}`}>
           <div
             role="group"
             aria-label="Calendar view"
-            className={`relative ml-auto inline-flex h-10 rounded-full p-1 text-sm ${darkMode ? "bg-gray-800" : "bg-gray-100"}`}
+            className={`relative inline-flex h-10 rounded-xl p-1 text-sm max-sm:flex-1 ${c.track}`}
           >
             <span
               aria-hidden="true"
-              className="absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full shadow-sm transition-transform duration-300 ease-out"
-              style={{ backgroundColor: accent, transform: view === "grid" ? "translateX(100%)" : "translateX(0)" }}
+              className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg transition-transform duration-300 ease-out ${darkMode ? "bg-gray-700" : "bg-white shadow-sm"}`}
+              style={{ transform: view === "grid" ? "translateX(100%)" : "translateX(0)" }}
             />
             {([
               { value: "list", label: "List" },
@@ -228,66 +243,78 @@ export default function CalendarView({
                     setView(opt.value);
                     setSelectedDay(null);
                   }}
-                  className={`relative z-10 w-20 rounded-full font-medium transition-colors duration-300 ${
-                    active ? "" : darkMode ? "text-gray-300 hover:text-white" : "text-gray-600 hover:text-gray-900"
+                  className={`relative z-10 rounded-lg font-medium max-sm:flex-1 sm:w-[4.5rem] transition-colors duration-200 ${
+                    active ? c.title : `${c.muted} ${darkMode ? "hover:text-gray-200" : "hover:text-gray-800"}`
                   }`}
-                  style={active ? { color: onAccent } : undefined}
                 >
                   {opt.label}
                 </button>
               );
             })}
           </div>
+
+          {!hideSubmit && (
+            <a
+              href={`/embed/${tenantSlug}/submit`}
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-medium transition-[filter] hover:brightness-110 max-sm:flex-1"
+              style={{ backgroundColor: accent, color: onAccent }}
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Submit event
+            </a>
+          )}
+          </div>
         </div>
 
-        {view === "list" && !hideDateFilters && (
-          <ChipRow label="Filter by date">
-            {DATE_RANGES.map((r) => (
-              <Chip
-                key={r.value}
-                active={dateRange === r.value}
-                onClick={() => setDateRange(r.value)}
-                accent={accent}
-                darkMode={darkMode}
-              >
-                {r.label}
-              </Chip>
-            ))}
-          </ChipRow>
-        )}
+        {(showDateTabs || showCategories) && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            {showDateTabs && (
+              <div role="group" aria-label="Filter by date" className="-mx-1 flex overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {DATE_RANGES.map((r) => {
+                  const active = dateRange === r.value;
+                  return (
+                    <button
+                      key={r.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setDateRange(r.value)}
+                      className={`relative shrink-0 px-2.5 py-1.5 text-sm whitespace-nowrap transition-colors ${
+                        active ? `font-semibold ${c.title}` : `${c.muted} ${darkMode ? "hover:text-gray-200" : "hover:text-gray-800"}`
+                      }`}
+                    >
+                      {r.label}
+                      <span
+                        aria-hidden="true"
+                        className="absolute right-2.5 -bottom-px left-2.5 h-0.5 rounded-full transition-transform duration-200"
+                        style={{ backgroundColor: accent, transform: active ? "scaleX(1)" : "scaleX(0)" }}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
-        {!hideCategories && usedCategories.length > 0 && (
-          <ChipRow label="Filter by category">
-            <Chip active={categoryFilter === "all"} onClick={() => setCategoryFilter("all")} accent={accent} darkMode={darkMode}>
-              All categories
-            </Chip>
-            {usedCategories.map((cat) => (
-              <Chip
-                key={cat.id}
-                active={categoryFilter === cat.id}
-                onClick={() => setCategoryFilter(categoryFilter === cat.id ? "all" : cat.id)}
+            {showCategories && (
+              <CategoryMenu
+                categories={usedCategories}
+                counts={categoryCounts}
+                value={categoryFilter}
+                onChange={setCategoryFilter}
                 accent={accent}
                 darkMode={darkMode}
-              >
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 shrink-0 rounded-full ring-1 ring-white/40"
-                  style={{ backgroundColor: cat.color ?? accent }}
-                />
-                {cat.name}
-                <span className="opacity-60">{categoryCounts.get(cat.id) ?? 0}</span>
-              </Chip>
-            ))}
-          </ChipRow>
+                alignEnd={showDateTabs}
+              />
+            )}
+          </div>
         )}
       </div>
 
       {view === "list" && filtersOn ? (
-        <div className={`flex items-center gap-3 text-sm ${muted}`} aria-live="polite">
+        <div className={`flex items-center gap-3 text-sm ${c.muted}`} aria-live="polite">
           <span>
             {upcomingFiltered.length} event{upcomingFiltered.length !== 1 ? "s" : ""}
           </span>
-          <button type="button" onClick={clearFilters} className="font-medium underline" style={{ color: accent }}>
+          <button type="button" onClick={clearFilters} className="font-medium underline-offset-4 hover:underline" style={{ color: accent }}>
             Clear filters
           </button>
         </div>
@@ -319,34 +346,34 @@ export default function CalendarView({
           {selectedDay && (
             <div
               key={dayKey(selectedDay.date, zone)}
-              className={`mt-4 rounded-xl border p-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:duration-300 ${darkMode ? "border-gray-700 bg-gray-800" : "border-gray-200 bg-white"}`}
+              className={`mt-4 rounded-2xl border p-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:duration-300 ${c.card}`}
             >
               <div className="mb-3 flex items-center justify-between">
-                <h3 className={`text-sm font-semibold ${darkMode ? "text-gray-100" : "text-gray-900"}`}>
+                <h3 className={`text-sm font-semibold ${c.title}`}>
                   {formatInZone(selectedDay.date, "EEEE, MMMM d", zone)}
-                  <span className={`ml-2 font-normal ${muted}`}>
+                  <span className={`ml-2 font-normal ${c.muted}`}>
                     {selectedDay.events.length} event{selectedDay.events.length !== 1 ? "s" : ""}
                   </span>
                 </h3>
                 <button
                   onClick={() => setSelectedDay(null)}
                   aria-label="Close day"
-                  className={`flex h-7 w-7 items-center justify-center rounded-full ${darkMode ? "text-gray-400 hover:bg-gray-700" : "text-gray-400 hover:bg-gray-100"}`}
+                  className={`flex h-7 w-7 items-center justify-center rounded-full ${darkMode ? "text-gray-400 hover:bg-white/10" : "text-gray-400 hover:bg-gray-100"}`}
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <div className="space-y-2">
+              <div className="space-y-1">
                 {selectedDay.events.map((event) => (
                   <button
                     key={event.id}
                     onClick={() => setModalEvent(event)}
-                    className={`flex w-full items-center gap-3 rounded-lg border p-2.5 text-left transition-colors ${isUpcoming(event, undefined, zone) ? "" : "opacity-50 "}${darkMode ? "border-gray-700 bg-gray-900 hover:bg-gray-700" : "border-gray-100 bg-gray-50 hover:bg-gray-100"}`}
+                    className={`flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors ${isUpcoming(event, undefined, zone) ? "" : "opacity-50 "}${darkMode ? "hover:bg-white/5" : "hover:bg-gray-50"}`}
                   >
-                    <EventThumb event={event} darkMode={darkMode} size="h-11 w-11" />
+                    <Thumb event={event} accent={accent} darkMode={darkMode} className="h-12 w-12 rounded-lg" />
                     <div className="min-w-0">
-                      <p className={`truncate text-sm font-medium ${darkMode ? "text-gray-100" : "text-gray-900"}`}>{event.title}</p>
-                      <p className={`truncate text-xs ${muted}`}>
+                      <p className={`truncate text-sm font-semibold ${c.title}`}>{event.title}</p>
+                      <p className={`truncate text-xs ${c.muted}`}>
                         {[eventTimeRange(event, zone) || "All day", event.locationName].filter(Boolean).join(" · ")}
                       </p>
                     </div>
@@ -359,59 +386,42 @@ export default function CalendarView({
       ) : (
         <div key={listKey} className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-300">
           {upcomingFiltered.length === 0 ? (
-            <div className={`py-12 text-center ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
-              <p>
-                {filtersOn ? "No events match your filters." : emptyStateMessage || "No upcoming events"}
+            <div className={`rounded-2xl border px-6 py-14 text-center ${c.card}`}>
+              <CalendarDays className={`mx-auto mb-3 h-7 w-7 ${c.icon}`} aria-hidden="true" />
+              <p className={`font-medium ${c.title}`}>
+                {filtersOn ? "No events match your filters" : emptyStateMessage || "No upcoming events"}
               </p>
               {filtersOn && (
-                <button type="button" onClick={clearFilters} className="mt-3 text-sm font-medium underline" style={{ color: accent }}>
+                <button type="button" onClick={clearFilters} className="mt-2 text-sm font-medium underline-offset-4 hover:underline" style={{ color: accent }}>
                   Show all events
                 </button>
               )}
             </div>
           ) : (
-            <div className="space-y-6">
+            <div className="space-y-8">
               {groups.map((group) => (
-                <section key={group.key} aria-label={dayLabel(group.date, zone)}>
-                  <div className="mb-2 flex items-baseline gap-2">
-                    <h3 className={`text-sm font-semibold ${darkMode ? "text-gray-100" : "text-gray-900"}`}>
-                      {dayLabel(group.date, zone)}
-                    </h3>
-                    {(dayLabel(group.date, zone) === "Today" || dayLabel(group.date, zone) === "Tomorrow") && (
-                      <span className={`text-xs ${muted}`}>{formatInZone(group.date, "EEEE, MMM d", zone)}</span>
-                    )}
-                    <span className="h-px flex-1 self-center" style={{ backgroundColor: darkMode ? "#374151" : "#e5e7eb" }} />
-                  </div>
+                <section key={group.key} aria-label={formatInZone(group.date, "EEEE, MMMM d", zone)}>
+                  <DayHeading date={group.date} accent={accent} darkMode={darkMode} />
                   <div
                     className={
                       cardStyle === "poster"
                         ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
                         : cardStyle === "compact" || cardStyle === "minimal"
-                          ? ""
+                          ? `overflow-hidden rounded-2xl border ${c.card}`
                           : "space-y-3"
                     }
                   >
                     {group.events.map((event) => {
                       if (cardStyle === "poster") {
                         return (
-                          <PosterCard
-                            key={event.id}
-                            event={event}
-                            accent={accent}
-                            darkMode={darkMode}
-                            onOpen={() => setModalEvent(event)}
-                          />
+                          <PosterCard key={event.id} event={event} accent={accent} darkMode={darkMode} onOpen={() => setModalEvent(event)} />
                         );
                       }
                       if (cardStyle === "compact") {
-                        return (
-                          <CompactEventRow key={event.id} event={event} accent={accent} tenantSlug={tenantSlug} darkMode={darkMode} />
-                        );
+                        return <CompactEventRow key={event.id} event={event} tenantSlug={tenantSlug} darkMode={darkMode} accent={accent} />;
                       }
                       if (cardStyle === "image") {
-                        return (
-                          <ImageEventCard key={event.id} event={event} accent={accent} tenantSlug={tenantSlug} darkMode={darkMode} />
-                        );
+                        return <ImageEventCard key={event.id} event={event} accent={accent} tenantSlug={tenantSlug} darkMode={darkMode} />;
                       }
                       if (cardStyle === "minimal") {
                         return <MinimalEventRow key={event.id} event={event} tenantSlug={tenantSlug} darkMode={darkMode} />;
@@ -433,14 +443,14 @@ export default function CalendarView({
               ))}
 
               {upcomingFiltered.length > shown && (
-                <div className="pt-2 text-center">
+                <div className="text-center">
                   <button
                     type="button"
                     onClick={() => setPaging({ key: filterKey, count: shown + PAGE_SIZE })}
-                    className={`rounded-full border px-5 py-2 text-sm font-medium transition-colors ${darkMode ? "border-gray-700 bg-gray-800 text-gray-200 hover:bg-gray-700" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`}
+                    className={`rounded-xl border px-5 py-2.5 text-sm font-medium transition-colors ${c.card} ${c.cardHover} ${c.body}`}
                   >
                     Show more events
-                    <span className={`ml-1.5 ${muted}`}>({upcomingFiltered.length - shown} more)</span>
+                    <span className={`ml-1.5 ${c.faint}`}>{upcomingFiltered.length - shown} more</span>
                   </button>
                 </div>
               )}
@@ -468,14 +478,13 @@ export default function CalendarView({
         />
       )}
 
-      <div
-        className={`flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t pt-4 text-xs ${darkMode ? "border-gray-800 text-gray-500" : "border-gray-200 text-gray-400"}`}
-      >
+      <div className={`flex flex-wrap items-center justify-center gap-x-5 gap-y-1 pt-2 text-xs ${c.faint}`}>
         <Link
           href={`/embed/${tenantSlug}/calendar/feed.ics`}
-          className={`underline ${darkMode ? "hover:text-gray-300" : "hover:text-gray-600"}`}
+          className={`inline-flex items-center gap-1.5 ${darkMode ? "hover:text-gray-300" : "hover:text-gray-600"}`}
         >
-          Subscribe to calendar (.ics)
+          <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+          Subscribe to this calendar
         </Link>
         {showBadge && (
           <a
@@ -492,66 +501,146 @@ export default function CalendarView({
   );
 }
 
-function ChipRow({ label, children }: { label: string; children: React.ReactNode }) {
+/** "TODAY  TUESDAY, DEC 22" style label above each day's events. */
+function DayHeading({ date, accent, darkMode }: { date: Date; accent: string; darkMode: boolean }) {
+  const zone = useTimeZone();
+  const opts = inZone(zone);
+  const lead = isToday(date, opts) ? "Today" : isTomorrow(date, opts) ? "Tomorrow" : formatInZone(date, "EEEE", zone);
+  const relative = lead === "Today" || lead === "Tomorrow";
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      style={{ maskImage: "linear-gradient(to right, black calc(100% - 32px), transparent)" }}
-    >
-      {children}
+    <div className="mb-3 flex items-baseline gap-2">
+      <h3
+        className={`text-xs font-bold tracking-[0.08em] uppercase ${lead === "Today" ? "" : darkMode ? "text-gray-200" : "text-gray-900"}`}
+        style={lead === "Today" ? { color: accent } : undefined}
+      >
+        {lead}
+      </h3>
+      <span className={`text-xs font-medium tracking-[0.04em] uppercase ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
+        {relative ? formatInZone(date, "EEEE, MMM d", zone) : formatInZone(date, "MMMM d", zone)}
+      </span>
     </div>
   );
 }
 
-function Chip({
-  active,
-  onClick,
+/** A category filter that stays one line: a button that opens the list of categories. */
+function CategoryMenu({
+  categories,
+  counts,
+  value,
+  onChange,
   accent,
   darkMode,
-  children,
+  alignEnd,
 }: {
-  active: boolean;
-  onClick: () => void;
+  categories: Category[];
+  counts: Map<string, number>;
+  value: string;
+  onChange: (id: string) => void;
   accent: string;
   darkMode: boolean;
-  children: React.ReactNode;
+  alignEnd: boolean;
 }) {
+  const [open, setOpen] = useState(false);
+  const c = palette(darkMode);
+  const selected = categories.find((cat) => cat.id === value) ?? null;
   return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all duration-200 motion-safe:active:scale-95 ${
-        active
-          ? "border-transparent shadow-sm"
-          : darkMode
-            ? "border-gray-700 bg-gray-800 text-gray-300 hover:border-gray-500"
-            : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50"
-      }`}
-      style={active ? { backgroundColor: accent, color: textOn(accent) } : undefined}
-    >
-      {children}
-    </button>
+    <div className={`relative flex items-center ${alignEnd ? "sm:ml-auto" : ""}`}>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={`inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-sm font-medium transition-colors ${c.field} ${darkMode ? "hover:border-white/20" : "hover:border-gray-300"}`}
+      >
+        {selected ? (
+          <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ backgroundColor: selected.color ?? accent }} />
+        ) : null}
+        <span className={c.body}>{selected ? selected.name : "All categories"}</span>
+        <ChevronDown className={`h-4 w-4 transition-transform ${c.icon} ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+      </button>
+      {selected && (
+        <button
+          type="button"
+          onClick={() => onChange("all")}
+          aria-label="Show all categories"
+          className={`ml-1 inline-flex h-7 w-7 items-center justify-center rounded-full ${darkMode ? "text-gray-400 hover:bg-white/10" : "text-gray-400 hover:bg-gray-100"}`}
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      )}
+      {open && (
+        <>
+          <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} aria-hidden="true" />
+          <ul
+            role="listbox"
+            aria-label="Categories"
+            className={`absolute top-full z-30 mt-2 max-h-72 w-64 overflow-y-auto rounded-xl border p-1.5 shadow-xl motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-150 ${alignEnd ? "left-0 sm:right-0 sm:left-auto" : "left-0"} ${darkMode ? "border-white/10 bg-gray-800" : "border-gray-200 bg-white"}`}
+          >
+            {[{ id: "all", name: "All categories", color: null } as Category, ...categories].map((cat) => {
+              const active = value === cat.id;
+              return (
+                <li key={cat.id}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    onClick={() => {
+                      onChange(cat.id);
+                      setOpen(false);
+                    }}
+                    className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors ${
+                      active ? (darkMode ? "bg-white/10" : "bg-gray-100") : darkMode ? "hover:bg-white/5" : "hover:bg-gray-50"
+                    } ${c.body}`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={
+                        cat.id === "all"
+                          ? { boxShadow: `inset 0 0 0 1.5px ${darkMode ? "#6b7280" : "#d1d5db"}` }
+                          : { backgroundColor: cat.color ?? accent }
+                      }
+                    />
+                    <span className="min-w-0 flex-1 truncate">{cat.name}</span>
+                    {cat.id !== "all" && <span className={`text-xs ${c.faint}`}>{counts.get(cat.id) ?? 0}</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </div>
   );
 }
 
 /** A category label that stays readable whatever color the organizer picked. */
 function CategoryPill({ category, darkMode }: { category: Category; darkMode: boolean }) {
+  const color = category.color ?? "#9ca3af";
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${
-        darkMode ? "bg-gray-700/70 text-gray-200" : "bg-gray-100 text-gray-700"
-      }`}
+      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap ${darkMode ? "text-gray-200" : "text-gray-700"}`}
+      style={{ backgroundColor: withAlpha(color, darkMode ? 0.22 : 0.14) }}
     >
-      <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: category.color ?? "#9ca3af" }} />
+      <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
       {category.name}
     </span>
   );
 }
 
-function EventThumb({ event, darkMode, size }: { event: CalendarEvent; darkMode: boolean; size: string }) {
+/** The event's flyer, or a soft date tile when it has none. */
+function Thumb({
+  event,
+  accent,
+  darkMode,
+  className,
+}: {
+  event: CalendarEvent;
+  accent: string;
+  darkMode: boolean;
+  className: string;
+}) {
+  const zone = useTimeZone();
   const src = event.thumbnailUrl || event.imageUrl;
   if (src) {
     return (
@@ -559,19 +648,80 @@ function EventThumb({ event, darkMode, size }: { event: CalendarEvent; darkMode:
         src={src}
         alt=""
         loading="lazy"
-        className={`${size} shrink-0 rounded-md ${event.thumbnailUrl ? "object-contain" : "object-cover"} ${darkMode ? "bg-gray-800" : "bg-white"}`}
+        className={`${className} shrink-0 ${event.thumbnailUrl ? "object-contain" : "object-cover"} ${darkMode ? "bg-gray-900" : "bg-gray-50"} ring-1 ring-black/5`}
       />
     );
   }
+  return <DateTile date={event.startAt} accent={event.category?.color ?? accent} darkMode={darkMode} zone={zone} className={className} />;
+}
+
+function DateTile({
+  date,
+  accent,
+  darkMode,
+  zone,
+  className,
+}: {
+  date: Date;
+  accent: string;
+  darkMode: boolean;
+  zone?: string;
+  className: string;
+}) {
   return (
     <span
       aria-hidden="true"
-      className={`${size} flex shrink-0 items-center justify-center rounded-md text-sm font-semibold`}
-      style={{ backgroundColor: event.category?.color ?? "#9ca3af", color: textOn(event.category?.color ?? "#9ca3af") }}
+      className={`${className} flex shrink-0 flex-col items-center justify-center leading-none`}
+      style={{ backgroundColor: withAlpha(accent, darkMode ? 0.22 : 0.12) }}
     >
-      {event.title.charAt(0)}
+      <span className={`text-[10px] font-bold tracking-wider uppercase ${darkMode ? "text-gray-300" : "text-gray-600"}`}>
+        {formatInZone(date, "MMM", zone)}
+      </span>
+      <span className={`mt-1 text-xl font-bold ${darkMode ? "text-gray-50" : "text-gray-900"}`}>{formatInZone(date, "d", zone)}</span>
     </span>
   );
+}
+
+/** Time and place lines with small icons. */
+function EventMeta({ event, darkMode, showDate = false }: { event: CalendarEvent; darkMode: boolean; showDate?: boolean }) {
+  const zone = useTimeZone();
+  const c = palette(darkMode);
+  const time = eventTimeRange(event, zone);
+  const when = [showDate ? formatInZone(event.startAt, "EEE, MMM d", zone) : null, time || "All day"].filter(Boolean).join(" · ");
+  return (
+    <div className={`mt-1.5 space-y-1 text-sm ${c.muted}`}>
+      <p className="flex items-center gap-1.5">
+        <Clock className={`h-3.5 w-3.5 shrink-0 ${c.icon}`} aria-hidden="true" />
+        <span className="truncate">{when}</span>
+      </p>
+      {event.locationName && (
+        <p className="flex items-center gap-1.5">
+          <MapPin className={`h-3.5 w-3.5 shrink-0 ${c.icon}`} aria-hidden="true" />
+          <span className="truncate">{event.locationName}</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
+function EventTags({ event, darkMode }: { event: CalendarEvent; darkMode: boolean }) {
+  const cost = formatCost(event.cost);
+  if (!cost && !event.category) return null;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      {event.category && <CategoryPill category={event.category} darkMode={darkMode} />}
+      {cost && (
+        <span className={`inline-flex items-center gap-1 text-xs font-medium ${darkMode ? "text-gray-300" : "text-gray-600"}`}>
+          <Ticket className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
+          {cost}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function eventHref(event: CalendarEvent, tenantSlug: string): string | undefined {
+  return event.id.startsWith("gcal_") ? (event.ticketUrl ?? undefined) : `/embed/${tenantSlug}/event/${event.id}`;
 }
 
 function PosterCard({
@@ -586,52 +736,40 @@ function PosterCard({
   onOpen: () => void;
 }) {
   const zone = useTimeZone();
+  const c = palette(darkMode);
   const src = event.imageUrl || event.thumbnailUrl;
-  const time = eventTimeRange(event, zone);
+  const tint = event.category?.color ?? accent;
   return (
     <button
       type="button"
       onClick={onOpen}
-      className={`group flex flex-col overflow-hidden rounded-xl border text-left transition-all duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-lg ${
-        darkMode ? "border-gray-700 bg-gray-800" : "border-gray-200 bg-white"
-      }`}
+      className={`group flex flex-col overflow-hidden rounded-2xl border text-left transition-all duration-200 motion-safe:hover:-translate-y-0.5 ${c.card} ${c.cardHover}`}
     >
-      <div className={`relative aspect-[4/3] w-full overflow-hidden ${darkMode ? "bg-gray-900" : "bg-gray-100"}`}>
+      <div className="relative aspect-[4/3] w-full overflow-hidden" style={{ backgroundColor: withAlpha(tint, 0.12) }}>
         {src ? (
           <img
             src={src}
             alt=""
             loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
+            className="h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
           />
         ) : (
-          <div
-            className="flex h-full w-full items-center justify-center text-4xl font-bold text-white/90"
-            style={{ background: `linear-gradient(135deg, ${event.category?.color ?? accent}, ${accent})` }}
-          >
-            {event.title.charAt(0)}
+          <div className="flex h-full w-full items-center justify-center">
+            <CalendarDays className="h-10 w-10" style={{ color: withAlpha(tint, 0.7) }} aria-hidden="true" />
           </div>
         )}
-        <div className="absolute top-3 left-3 rounded-lg bg-white/95 px-2.5 py-1 text-center leading-tight text-gray-900 shadow-sm">
-          <div className="text-[10px] font-semibold uppercase" style={{ color: accent }}>
+        <div className="absolute top-3 left-3 flex min-w-11 flex-col items-center rounded-xl bg-white/95 px-2 py-1.5 leading-none text-gray-900 shadow-sm">
+          <span className="text-[10px] font-bold tracking-wider text-gray-500 uppercase">
             {formatInZone(event.startAt, "MMM", zone)}
-          </div>
-          <div className="text-lg font-bold">{formatInZone(event.startAt, "d", zone)}</div>
+          </span>
+          <span className="mt-0.5 text-lg font-bold">{formatInZone(event.startAt, "d", zone)}</span>
         </div>
       </div>
-      <div className="flex flex-1 flex-col gap-1 p-4">
-        <h3 className={`line-clamp-2 font-semibold ${darkMode ? "text-gray-100" : "text-gray-900"}`}>{event.title}</h3>
-        <p className={`text-sm ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
-          {[formatInZone(event.startAt, "EEE", zone), time].filter(Boolean).join(" · ")}
-        </p>
-        {event.locationName && (
-          <p className={`truncate text-sm ${darkMode ? "text-gray-400" : "text-gray-500"}`}>{event.locationName}</p>
-        )}
-        <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
-          {formatCost(event.cost) && (
-            <span className={`text-xs font-medium ${darkMode ? "text-gray-300" : "text-gray-600"}`}>{formatCost(event.cost)}</span>
-          )}
-          {event.category && <CategoryPill category={event.category} darkMode={darkMode} />}
+      <div className="flex flex-1 flex-col p-4">
+        <h3 className={`line-clamp-2 text-[15px] leading-snug font-semibold ${c.title}`}>{event.title}</h3>
+        <EventMeta event={event} darkMode={darkMode} />
+        <div className="mt-auto">
+          <EventTags event={event} darkMode={darkMode} />
         </div>
       </div>
     </button>
@@ -654,90 +792,61 @@ function EventCard({
   darkMode: boolean;
 }) {
   const zone = useTimeZone();
-  const isHappeningToday = isToday(new Date(event.startAt), inZone(zone));
+  const c = palette(darkMode);
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
   return (
-    <Card
-      className={`cursor-pointer overflow-hidden transition-shadow hover:shadow-md ${darkMode ? "border-gray-700 bg-gray-800" : ""}`}
+    <div
+      className={`cursor-pointer overflow-hidden rounded-2xl border transition-all duration-200 ${c.card} ${c.cardHover}`}
       onClick={onToggle}
     >
-      <CardContent className="p-0">
-        <div className="flex">
-          <div
-            className="flex w-20 shrink-0 flex-col items-center justify-center py-4"
-            style={{ backgroundColor: accent, color: textOn(accent) }}
-          >
-            <span className="text-xs font-medium uppercase opacity-80">
-              {formatInZone(event.startAt, "MMM", zone)}
-            </span>
-            <span className="text-2xl font-bold leading-none">
-              {formatInZone(event.startAt, "d", zone)}
-            </span>
-            <span className="text-xs opacity-80">
-              {formatInZone(event.startAt, "EEE", zone)}
-            </span>
-          </div>
+      <div className="flex gap-4 p-4">
+        <DateTile date={event.startAt} accent={accent} darkMode={darkMode} zone={zone} className="h-16 w-14 rounded-xl" />
 
-          <div className="min-w-0 flex-1 px-4 py-3">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className={`truncate font-medium ${darkMode ? "text-gray-100" : "text-gray-900"}`}>{event.title}</h3>
-                  {isHappeningToday && (
-                    <Badge className="bg-green-100 text-xs text-green-700">
-                      Today
-                    </Badge>
-                  )}
-                  {event.category && <CategoryPill category={event.category} darkMode={darkMode} />}
-                </div>
-                <p className={`mt-0.5 text-sm ${darkMode ? "text-gray-300" : "text-gray-500"}`}>
-                  {[eventTimeRange(event, zone), event.locationName].filter(Boolean).join(" · ")}
+        <div className="min-w-0 flex-1">
+          <h3 className={`text-[15px] leading-snug font-semibold ${c.title}`}>{event.title}</h3>
+          <EventMeta event={event} darkMode={darkMode} />
+          <EventTags event={event} darkMode={darkMode} />
+
+          {expanded && (
+            <div
+              className={`mt-4 space-y-3 border-t pt-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 ${darkMode ? "border-white/10" : "border-gray-100"}`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {(event.thumbnailUrl || event.imageUrl) && (
+                <button
+                  type="button"
+                  className="block cursor-zoom-in overflow-hidden rounded-xl ring-1 ring-black/5"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setLightboxOpen(true);
+                  }}
+                  aria-label="View full flyer"
+                >
+                  <img
+                    src={(event.thumbnailUrl || event.imageUrl)!}
+                    alt={event.title}
+                    className={`h-28 w-28 ${event.thumbnailUrl ? "object-contain" : "object-cover"} transition-transform hover:scale-105`}
+                  />
+                </button>
+              )}
+              {event.description && <p className={`text-sm leading-relaxed ${c.body}`}>{event.description}</p>}
+              {event.address && (
+                <p className={`flex items-start gap-1.5 text-sm ${c.muted}`}>
+                  <MapPin className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${c.icon}`} aria-hidden="true" />
+                  {event.address}
                 </p>
-                {formatCost(event.cost) && (
-                  <p className={`mt-0.5 text-xs ${darkMode ? "text-gray-400" : "text-gray-400"}`}>{formatCost(event.cost)}</p>
-                )}
-              </div>
-            </div>
-
-            {expanded && (
-              <div
-                className="mt-3 space-y-2 border-t pt-3"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {(event.thumbnailUrl || event.imageUrl) && (
-                  <div>
-                    <div
-                      className="inline-block cursor-zoom-in overflow-hidden rounded-md border"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setLightboxOpen(true);
-                      }}
-                    >
-                      <img
-                        src={(event.thumbnailUrl || event.imageUrl)!}
-                        alt={event.title}
-                        className={`h-24 w-24 ${event.thumbnailUrl ? "object-contain" : "object-cover"} transition-transform hover:scale-105`}
-                      />
-                    </div>
-                    {event.imageUrl && <p className="text-xs text-gray-400">Click to view full flyer</p>}
-                  </div>
-                )}
-                {event.description && (
-                  <p className={`text-sm ${darkMode ? "text-gray-300" : "text-gray-600"}`}>{event.description}</p>
-                )}
-                {event.address && (
-                  <p className={`text-sm ${darkMode ? "text-gray-400" : "text-gray-500"}`}>{`Location: ${event.address}`}</p>
-                )}
+              )}
+              <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
                 {event.ticketUrl && !event.id.startsWith("gcal_") && (
                   <a
                     href={event.ticketUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-block text-sm font-medium underline"
+                    className="text-sm font-semibold underline-offset-4 hover:underline"
                     style={{ color: accent }}
                   >
-                    Tickets / Register {">"}
+                    Tickets / Register →
                   </a>
                 )}
                 {event.id.startsWith("gcal_") ? (
@@ -746,7 +855,7 @@ function EventCard({
                       href={event.ticketUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-2 inline-block text-sm font-medium underline"
+                      className="text-sm font-semibold underline-offset-4 hover:underline"
                       style={{ color: accent }}
                       onClick={(e) => e.stopPropagation()}
                     >
@@ -756,18 +865,18 @@ function EventCard({
                 ) : (
                   <Link
                     href={`/embed/${tenantSlug}/event/${event.id}`}
-                    className="mt-2 inline-block text-sm font-medium underline"
+                    className="text-sm font-semibold underline-offset-4 hover:underline"
                     style={{ color: accent }}
                     onClick={(e) => e.stopPropagation()}
                   >
-                    View full details & share →
+                    Full details & share →
                   </Link>
                 )}
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
-      </CardContent>
+      </div>
 
       {lightboxOpen && event.imageUrl && (
         <ImageLightbox
@@ -777,54 +886,73 @@ function EventCard({
           downloadHref={flyerDownloadHref(tenantSlug, event.id)}
         />
       )}
-    </Card>
+    </div>
+  );
+}
+
+function LinkOrDiv({
+  href,
+  external,
+  className,
+  children,
+}: {
+  href?: string;
+  external: boolean;
+  className: string;
+  children: ReactNode;
+}) {
+  if (!href) return <div className={className}>{children}</div>;
+  return (
+    <a
+      href={href}
+      target={external ? "_blank" : undefined}
+      rel={external ? "noopener noreferrer" : undefined}
+      className={className}
+    >
+      {children}
+    </a>
   );
 }
 
 function CompactEventRow({
   event,
-  accent,
   tenantSlug,
   darkMode,
+  accent,
 }: {
   event: CalendarEvent;
-  accent: string;
   tenantSlug: string;
   darkMode: boolean;
+  accent: string;
 }) {
   const zone = useTimeZone();
-  const href = event.id.startsWith("gcal_") ? (event.ticketUrl ?? undefined) : `/embed/${tenantSlug}/event/${event.id}`;
-  const Tag = href ? "a" : "div";
+  const c = palette(darkMode);
+  const href = eventHref(event, tenantSlug);
+  const time = eventTimeRange(event, zone);
   return (
-    <Tag
+    <LinkOrDiv
       href={href}
-      target={event.id.startsWith("gcal_") ? "_blank" : undefined}
-      rel={event.id.startsWith("gcal_") ? "noopener noreferrer" : undefined}
-      className={`flex items-center justify-between gap-3 rounded-md px-3 py-2 transition-colors ${
-        href ? (darkMode ? "hover:bg-gray-800" : "hover:bg-gray-50") : ""
+      external={event.id.startsWith("gcal_")}
+      className={`flex items-center gap-3 border-b px-4 py-3 transition-colors last:border-b-0 ${darkMode ? "border-white/5" : "border-gray-100"} ${
+        href ? (darkMode ? "hover:bg-white/5" : "hover:bg-gray-50") : ""
       }`}
-      style={{ borderBottom: `1px solid ${darkMode ? "#374151" : "#f3f4f6"}` }}
     >
-      <div className="flex min-w-0 items-center gap-2">
-        {event.category?.color && (
-          <span
-            className="inline-block h-2 w-2 shrink-0 rounded-full"
-            style={{ backgroundColor: event.category.color }}
-          />
-        )}
-        <span className={`truncate text-sm font-medium ${darkMode ? "text-gray-100" : "text-gray-900"}`}>
-          {event.title}
-        </span>
-        {event.locationName && (
-          <span className={`hidden truncate text-xs sm:inline ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
-            · {event.locationName}
-          </span>
+      <span className={`w-16 shrink-0 text-xs font-semibold tabular-nums ${c.muted}`}>
+        {event.dateOnly ? "All day" : formatInZone(event.startAt, "h:mm a", zone)}
+      </span>
+      <span aria-hidden="true" className="h-8 w-1 shrink-0 rounded-full" style={{ backgroundColor: event.category?.color ?? accent }} />
+      <div className="min-w-0 flex-1">
+        <p className={`truncate text-sm font-semibold ${c.title}`}>{event.title}</p>
+        {(event.locationName || (event.dateOnly && time)) && (
+          <p className={`truncate text-xs ${c.muted}`}>{[event.dateOnly ? time : null, event.locationName].filter(Boolean).join(" · ")}</p>
         )}
       </div>
-      <span className={`shrink-0 text-xs ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
-        {formatEventStart(event, "MMM d, h:mm a", zone)}
-      </span>
-    </Tag>
+      {event.category && (
+        <span className="hidden sm:inline-flex">
+          <CategoryPill category={event.category} darkMode={darkMode} />
+        </span>
+      )}
+    </LinkOrDiv>
   );
 }
 
@@ -839,55 +967,21 @@ function ImageEventCard({
   tenantSlug: string;
   darkMode: boolean;
 }) {
-  const zone = useTimeZone();
-  const href = event.id.startsWith("gcal_") ? (event.ticketUrl ?? undefined) : `/embed/${tenantSlug}/event/${event.id}`;
+  const c = palette(darkMode);
+  const href = eventHref(event, tenantSlug);
   return (
-    <a
+    <LinkOrDiv
       href={href}
-      target={event.id.startsWith("gcal_") ? "_blank" : undefined}
-      rel={event.id.startsWith("gcal_") ? "noopener noreferrer" : undefined}
-      className={`flex gap-3 rounded-lg border p-3 transition-shadow hover:shadow-md ${
-        darkMode ? "border-gray-700 bg-gray-800" : "bg-white"
-      }`}
+      external={event.id.startsWith("gcal_")}
+      className={`group flex gap-4 rounded-2xl border p-3 transition-all duration-200 sm:p-4 ${c.card} ${c.cardHover}`}
     >
-      {event.thumbnailUrl || event.imageUrl ? (
-        <img
-          src={(event.thumbnailUrl || event.imageUrl)!}
-          alt={event.title}
-          className={`h-20 w-20 shrink-0 rounded-lg ${event.thumbnailUrl ? "object-contain" : "object-cover"}`}
-        />
-      ) : (
-        <div
-          className={`flex h-20 w-20 shrink-0 items-center justify-center rounded-lg text-2xl ${
-            darkMode ? "bg-gray-700 text-gray-500" : "bg-gray-100 text-gray-300"
-          }`}
-        >
-          {event.title.charAt(0)}
-        </div>
-      )}
-      <div className="min-w-0 flex-1">
-        <h3 className={`truncate text-sm font-medium ${darkMode ? "text-gray-100" : "text-gray-900"}`}>
-          {event.title}
-        </h3>
-        <p className={`mt-0.5 text-xs ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
-          {formatEventStart(event, "MMM d", zone)}
-          {eventTimeRange(event, zone) && ` · ${eventTimeRange(event, zone)}`}
-        </p>
-        {event.locationName && (
-          <p className={`text-xs ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
-            {event.locationName}
-          </p>
-        )}
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-          {formatCost(event.cost) && (
-            <span className={`text-xs ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
-              {formatCost(event.cost)}
-            </span>
-          )}
-          {event.category && <CategoryPill category={event.category} darkMode={darkMode} />}
-        </div>
+      <Thumb event={event} accent={accent} darkMode={darkMode} className="h-20 w-20 rounded-xl sm:h-28 sm:w-28" />
+      <div className="min-w-0 flex-1 py-0.5">
+        <h3 className={`line-clamp-2 text-[15px] leading-snug font-semibold ${c.title}`}>{event.title}</h3>
+        <EventMeta event={event} darkMode={darkMode} showDate />
+        <EventTags event={event} darkMode={darkMode} />
       </div>
-    </a>
+    </LinkOrDiv>
   );
 }
 
@@ -901,26 +995,18 @@ function MinimalEventRow({
   darkMode: boolean;
 }) {
   const zone = useTimeZone();
-  const href = event.id.startsWith("gcal_") ? (event.ticketUrl ?? undefined) : `/embed/${tenantSlug}/event/${event.id}`;
+  const c = palette(darkMode);
+  const href = eventHref(event, tenantSlug);
   return (
-    <a
+    <LinkOrDiv
       href={href}
-      target={event.id.startsWith("gcal_") ? "_blank" : undefined}
-      rel={event.id.startsWith("gcal_") ? "noopener noreferrer" : undefined}
-      className={`block py-2 ${darkMode ? "hover:text-gray-200" : "hover:text-gray-700"}`}
-      style={{ borderBottom: `1px solid ${darkMode ? "#1f2937" : "#f3f4f6"}` }}
+      external={event.id.startsWith("gcal_")}
+      className={`block border-b px-4 py-3 transition-colors last:border-b-0 ${darkMode ? "border-white/5 hover:bg-white/5" : "border-gray-100 hover:bg-gray-50"}`}
     >
-      <p className={`text-xs ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
-        {formatEventStart(event, "EEEE, MMMM d · h:mm a", zone)}
+      <p className={`text-sm font-medium ${c.title}`}>{event.title}</p>
+      <p className={`mt-0.5 text-xs ${c.muted}`}>
+        {[formatEventStart(event, "h:mm a", zone) || "All day", event.locationName].filter(Boolean).join(" · ")}
       </p>
-      <p className={`text-sm ${darkMode ? "text-gray-200" : "text-gray-800"}`}>
-        {event.title}
-        {event.locationName && (
-          <span className={darkMode ? "text-gray-500" : "text-gray-400"}>
-            {" "}- {event.locationName}
-          </span>
-        )}
-      </p>
-    </a>
+    </LinkOrDiv>
   );
 }

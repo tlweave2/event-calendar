@@ -68,3 +68,11 @@ test("text color stays readable on light and dark brand colors", () => {
   assert.equal(accentFor("#111111", false), "#111111");
   assert.equal(accentFor("#2563eb", true), "#2563eb");
 });
+
+import { withAlpha } from "./embed-styles";
+
+test("withAlpha builds soft tints", () => {
+  assert.equal(withAlpha("#facc15", 0.5), "#facc1580");
+  assert.equal(withAlpha("#abc", 1), "#aabbccff");
+  assert.equal(withAlpha("nope", 0), "#9ca3af00");
+});

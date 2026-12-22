@@ -26,3 +26,14 @@ export function textOn(hex: string): string {
 export function accentFor(hex: string, darkMode: boolean): string {
   return darkMode && luminance(hex) < 0.04 ? "#e5e7eb" : hex;
 }
+
+/** The color as #rrggbbaa with the given opacity (0–1), for soft tints. */
+export function withAlpha(hex: string, alpha: number): string {
+  let h = hex.replace("#", "").trim();
+  if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+  if (!/^[0-9a-f]{6}$/i.test(h)) h = "9ca3af";
+  const a = Math.round(Math.min(1, Math.max(0, alpha)) * 255)
+    .toString(16)
+    .padStart(2, "0");
+  return `#${h}${a}`;
+}

@@ -5,9 +5,9 @@ import { eventTimeRange, formatInZone } from "@/lib/event-time";
 import { useTimeZone } from "@/lib/time-zone-context";
 import { useEffect, useState } from "react";
 import { useHostViewport } from "@/lib/embed-frame";
-import { textOn } from "@/lib/embed-styles";
+import { textOn, withAlpha } from "@/lib/embed-styles";
+import { CalendarDays, MapPin, Ticket, X } from "lucide-react";
 import { formatCost } from "@/lib/format";
-import { Button } from "@/components/ui/button";
 import ImageLightbox from "./ImageLightbox";
 import { flyerDownloadHref } from "@/lib/flyer-download";
 import LinkifiedText from "@/components/LinkifiedText";
@@ -60,7 +60,7 @@ export default function EventModal({
   return (
     <>
       <div
-        className="fixed inset-0 z-40 bg-black/40 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
+        className="fixed inset-0 z-40 bg-gray-950/50 backdrop-blur-[2px] motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
         onClick={lightboxOpen ? undefined : onClose}
       />
 
@@ -72,122 +72,120 @@ export default function EventModal({
           role="dialog"
           aria-modal="true"
           aria-label={event.title}
-          className={`pointer-events-auto max-h-full w-full max-w-md overflow-y-auto rounded-2xl shadow-2xl motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:slide-in-from-bottom-2 motion-safe:duration-200 ${darkMode ? "bg-gray-900" : "bg-white"}`}
+          className={`pointer-events-auto relative max-h-full w-full max-w-md overflow-y-auto rounded-2xl shadow-2xl motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:slide-in-from-bottom-2 motion-safe:duration-200 ${darkMode ? "bg-gray-900" : "bg-white"}`}
         >
-          <div
-            className="h-2"
-            style={{ backgroundColor: event.category?.color ?? accent }}
-          />
-
-          <div className="flex items-start justify-between gap-3 p-6 pb-0">
-            <h2 className={`text-lg font-semibold leading-snug ${darkMode ? "text-gray-100" : "text-gray-900"}`}>
-              {event.title}
-            </h2>
+          {event.imageUrl ? (
             <button
-              onClick={onClose}
-              className={`shrink-0 text-xl leading-none ${darkMode ? "text-gray-500 hover:text-gray-300" : "text-gray-400 hover:text-gray-600"}`}
-              aria-label="Close event details"
+              type="button"
+              onClick={() => setLightboxOpen(true)}
+              className={`group relative block w-full cursor-zoom-in overflow-hidden ${darkMode ? "bg-black" : "bg-gray-100"}`}
+              aria-label="View full flyer"
             >
-              ×
+              <img
+                src={event.imageUrl}
+                alt={event.title}
+                className="max-h-64 w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.02]"
+              />
+              <span className="absolute right-3 bottom-3 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur">
+                View flyer
+              </span>
             </button>
-          </div>
-
-          {event.imageUrl && (
-            <div className="px-6 pt-4">
-              <div
-                className="inline-block cursor-zoom-in overflow-hidden rounded-md border"
-                onClick={() => setLightboxOpen(true)}
-              >
-                <img
-                  src={event.imageUrl}
-                  alt={event.title}
-                  className="h-24 w-24 object-cover transition-transform hover:scale-105"
-                />
-              </div>
-              <p className="mt-1 text-xs text-gray-400">Click to view full flyer</p>
-            </div>
+          ) : (
+            <div className="h-1.5" style={{ backgroundColor: event.category?.color ?? accent }} />
           )}
 
-          <div className="space-y-4 p-6">
-            <div className="space-y-2 text-sm">
-              <div className={`flex gap-2 ${darkMode ? "text-gray-300" : "text-gray-600"}`}>
-                <span>🗓</span>
+          <button
+            onClick={onClose}
+            className="absolute top-3 right-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur transition-colors hover:bg-black/70"
+            aria-label="Close event details"
+          >
+            <X className="h-4 w-4" />
+          </button>
+
+          <div className="space-y-5 p-6">
+            <div>
+              {event.category && (
+                <span
+                  className={`mb-2 inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium ${darkMode ? "text-gray-200" : "text-gray-700"}`}
+                  style={{ backgroundColor: withAlpha(event.category.color ?? accent, darkMode ? 0.22 : 0.14) }}
+                >
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: event.category.color ?? accent }} />
+                  {event.category.name}
+                </span>
+              )}
+              <h2 className={`pr-8 text-xl leading-snug font-semibold tracking-tight ${darkMode ? "text-gray-50" : "text-gray-900"}`}>
+                {event.title}
+              </h2>
+            </div>
+
+            <div className={`space-y-2.5 text-sm ${darkMode ? "text-gray-300" : "text-gray-700"}`}>
+              <div className="flex gap-3">
+                <CalendarDays className={`mt-0.5 h-4 w-4 shrink-0 ${darkMode ? "text-gray-500" : "text-gray-400"}`} aria-hidden="true" />
                 <span>
                   {formatInZone(event.startAt, "EEEE, MMMM d, yyyy", zone)}
                   {eventTimeRange(event, zone) && (
-                    <>
-                      <br />
-                      {eventTimeRange(event, zone)}
-                    </>
+                    <span className={`block ${darkMode ? "text-gray-400" : "text-gray-500"}`}>{eventTimeRange(event, zone)}</span>
                   )}
                 </span>
               </div>
 
               {event.locationName && (
-                <div className={`flex gap-2 ${darkMode ? "text-gray-300" : "text-gray-600"}`}>
-                  <span>📍</span>
-                  <span>{event.locationName}</span>
+                <div className="flex gap-3">
+                  <MapPin className={`mt-0.5 h-4 w-4 shrink-0 ${darkMode ? "text-gray-500" : "text-gray-400"}`} aria-hidden="true" />
+                  <span>
+                    {event.locationName}
+                    {event.address && <span className={`block ${darkMode ? "text-gray-400" : "text-gray-500"}`}>{event.address}</span>}
+                  </span>
                 </div>
               )}
 
               {formatCost(event.cost) && (
-                <div className={`flex gap-2 ${darkMode ? "text-gray-300" : "text-gray-600"}`}>
-                  <span>💰</span>
+                <div className="flex gap-3">
+                  <Ticket className={`mt-0.5 h-4 w-4 shrink-0 ${darkMode ? "text-gray-500" : "text-gray-400"}`} aria-hidden="true" />
                   <span>{formatCost(event.cost)}</span>
-                </div>
-              )}
-
-              {event.category && (
-                <div className="flex items-center gap-2">
-                  <span
-                    className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: event.category.color ?? accent }}
-                  />
-                  <span className={`text-xs ${darkMode ? "text-gray-400" : "text-gray-500"}`}>{event.category.name}</span>
                 </div>
               )}
             </div>
 
             {event.description && (
-              <p className={`border-t pt-3 text-sm leading-relaxed whitespace-pre-wrap ${darkMode ? "border-gray-700 text-gray-300" : "text-gray-600"}`}>
+              <p className={`border-t pt-4 text-sm leading-relaxed whitespace-pre-wrap ${darkMode ? "border-white/10 text-gray-300" : "border-gray-100 text-gray-600"}`}>
                 <LinkifiedText text={event.description} linkClassName={`underline break-all ${darkMode ? "text-blue-400" : "text-blue-600"}`} />
               </p>
             )}
 
-            {!isGoogleEvent && event.ticketUrl && (
-              <a
-                href={event.ticketUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block"
-              >
-                <Button className="w-full" style={{ backgroundColor: accent, color: textOn(accent) }}>
-                  Tickets / Register →
-                </Button>
-              </a>
-            )}
+            <div className="space-y-2">
+              {!isGoogleEvent && event.ticketUrl && (
+                <a
+                  href={event.ticketUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex h-11 w-full items-center justify-center rounded-xl text-sm font-semibold transition-[filter] hover:brightness-110"
+                  style={{ backgroundColor: accent, color: textOn(accent) }}
+                >
+                  Tickets / Register
+                </a>
+              )}
 
-            {!isGoogleEvent && (
-              <Link
-                href={`/embed/${tenantSlug}/event/${event.id}`}
-                className="block text-center text-sm underline"
-                style={{ color: accent }}
-              >
-                View full details & share →
-              </Link>
-            )}
+              {!isGoogleEvent && (
+                <Link
+                  href={`/embed/${tenantSlug}/event/${event.id}`}
+                  className={`flex h-11 w-full items-center justify-center rounded-xl border text-sm font-semibold transition-colors ${darkMode ? "border-white/10 text-gray-100 hover:bg-white/5" : "border-gray-200 text-gray-800 hover:bg-gray-50"}`}
+                >
+                  Full details & share
+                </Link>
+              )}
 
-            {isGoogleEvent && event.ticketUrl && (
-              <a
-                href={event.ticketUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block text-center text-sm underline"
-                style={{ color: accent }}
-              >
-                View in Google Calendar →
-              </a>
-            )}
+              {isGoogleEvent && event.ticketUrl && (
+                <a
+                  href={event.ticketUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`flex h-11 w-full items-center justify-center rounded-xl border text-sm font-semibold transition-colors ${darkMode ? "border-white/10 text-gray-100 hover:bg-white/5" : "border-gray-200 text-gray-800 hover:bg-gray-50"}`}
+                >
+                  View in Google Calendar
+                </a>
+              )}
+            </div>
           </div>
         </div>
       </div>

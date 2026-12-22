@@ -16,7 +16,7 @@ import {
 import { TZDate } from "@date-fns/tz";
 import { dayKey, formatInZone, inZone, isUpcoming } from "@/lib/event-time";
 import { useIsNarrow } from "@/lib/embed-frame";
-import { textOn } from "@/lib/embed-styles";
+import { textOn, withAlpha } from "@/lib/embed-styles";
 import { useTimeZone } from "@/lib/time-zone-context";
 
 type Category = { id: string; name: string; color: string | null };
@@ -77,12 +77,13 @@ export default function CalendarGrid({
   };
   const prev = () => goTo(subMonths(current, 1), -1);
   const next = () => goTo(addMonths(current, 1), 1);
+  const nowInZone = () => (zone ? TZDate.tz(zone) : new Date());
+  const showingThisMonth = isSameMonth(nowInZone(), current, inZone(zone));
   const today = () => {
-    const now = zone ? TZDate.tz(zone) : new Date();
+    const now = nowInZone();
     if (isSameMonth(now, current, inZone(zone))) return;
     goTo(now, now > current ? 1 : -1);
   };
-  const showingThisMonth = isSameMonth(zone ? TZDate.tz(zone) : new Date(), current, inZone(zone));
 
   const days = useMemo(() => {
     const opts = inZone(zone);
@@ -106,20 +107,61 @@ export default function CalendarGrid({
     () => new Set(events.filter((e) => !isUpcoming(e, undefined, zone)).map((e) => e.id)),
     [events, zone],
   );
-  const pastClass = (event: CalendarEvent) => (pastIds.has(event.id) ? " opacity-40" : "");
+  const pastClass = (event: CalendarEvent) => (pastIds.has(event.id) ? " opacity-45" : "");
   const pastTitle = (event: CalendarEvent) =>
     pastIds.has(event.id) ? `${event.title} (ended)` : event.title;
 
-  const plainHeader = style === "minimal";
-  const headerBg = style === "compact" ? "#374151" : accent;
-  const headerText = textOn(headerBg);
-  const navButton = plainHeader
-    ? darkMode ? "text-gray-400 hover:bg-gray-800 hover:text-gray-200" : "text-gray-500 hover:bg-gray-100 hover:text-gray-800"
-    : "opacity-85 hover:bg-black/10 hover:opacity-100";
+  const line = darkMode ? "#ffffff14" : "#eef0f3";
+  const navButton = `flex h-9 w-9 items-center justify-center rounded-full border transition-colors ${
+    darkMode ? "border-white/10 text-gray-300 hover:bg-white/10" : "border-gray-200 text-gray-600 hover:bg-gray-50"
+  }`;
+  const maxShown = style === "image" || style === "minimal" ? 2 : 3;
+
+  const pill = (event: CalendarEvent) => {
+    const color = event.category?.color ?? accent;
+    if (style === "minimal") {
+      return (
+        <button
+          key={event.id}
+          onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
+          className={`block w-full truncate text-left text-[11px] leading-5 ${darkMode ? "text-gray-300 hover:text-white" : "text-gray-600 hover:text-gray-900"}${pastClass(event)}`}
+          title={pastTitle(event)}
+        >
+          {event.title}
+        </button>
+      );
+    }
+    return (
+      <button
+        key={event.id}
+        onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
+        className={`flex w-full items-center gap-1.5 truncate rounded-md py-0.5 pr-1.5 pl-1 text-left text-[11px] leading-4 font-medium transition-[filter] hover:brightness-95 ${darkMode ? "text-gray-100" : "text-gray-800"}${pastClass(event)}`}
+        title={pastTitle(event)}
+        style={{ backgroundColor: withAlpha(color, darkMode ? 0.24 : 0.13) }}
+      >
+        {style === "image" && (event.thumbnailUrl || event.imageUrl) ? (
+          <img
+            src={(event.thumbnailUrl || event.imageUrl)!}
+            alt=""
+            loading="lazy"
+            className={`h-4 w-4 shrink-0 rounded-[4px] ${event.thumbnailUrl ? "object-contain" : "object-cover"}`}
+          />
+        ) : (
+          <span aria-hidden="true" className="h-3 w-[3px] shrink-0 rounded-full" style={{ backgroundColor: color }} />
+        )}
+        {!event.dateOnly && style !== "image" && (
+          <span className={`shrink-0 font-normal ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
+            {formatInZone(event.startAt, "h:mma", zone).toLowerCase().replace(":00", "")}
+          </span>
+        )}
+        <span className="truncate">{event.title}</span>
+      </button>
+    );
+  };
 
   return (
     <div
-      className={`overflow-hidden rounded-xl border ${darkMode ? "border-gray-700 bg-gray-900" : "border-gray-200 bg-white"}`}
+      className={`overflow-hidden rounded-2xl border ${darkMode ? "border-white/10 bg-gray-900" : "border-gray-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]"}`}
       onTouchStart={(e) => {
         const t = e.touches[0];
         touchStart.current = { x: t.clientX, y: t.clientY };
@@ -138,36 +180,35 @@ export default function CalendarGrid({
         }
       }}
     >
-      <div
-        className={`flex items-center gap-2 px-3 py-3 sm:px-5 ${plainHeader ? (darkMode ? "text-gray-200" : "text-gray-800") : ""}`}
-        style={plainHeader ? undefined : { backgroundColor: headerBg, color: headerText }}
-      >
-        <button onClick={prev} className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${navButton}`} aria-label="Previous month">
-          <ChevronLeft className="h-5 w-5" />
-        </button>
-        <h2 aria-live="polite" className="flex-1 text-center text-base font-semibold sm:text-lg">
-          {formatInZone(current, "MMMM yyyy", zone)}
+      <div className="flex items-center gap-2 px-4 pt-4 pb-3 sm:px-5">
+        <h2 aria-live="polite" className={`flex-1 text-lg font-semibold tracking-tight sm:text-xl ${darkMode ? "text-gray-50" : "text-gray-900"}`}>
+          {formatInZone(current, "MMMM", zone)}{" "}
+          <span className={`font-normal ${darkMode ? "text-gray-500" : "text-gray-400"}`}>{formatInZone(current, "yyyy", zone)}</span>
         </h2>
         {!showingThisMonth && (
           <button
             onClick={today}
-            className={`rounded-full px-3 py-1 text-xs font-medium transition-colors motion-safe:animate-in motion-safe:fade-in ${
-              plainHeader
-                ? darkMode ? "border border-gray-700 hover:bg-gray-800" : "border border-gray-200 hover:bg-gray-100"
-                : "bg-black/10 hover:bg-black/20"
+            className={`h-9 rounded-full border px-3.5 text-xs font-semibold transition-colors motion-safe:animate-in motion-safe:fade-in ${
+              darkMode ? "border-white/10 text-gray-200 hover:bg-white/10" : "border-gray-200 text-gray-700 hover:bg-gray-50"
             }`}
           >
             Today
           </button>
         )}
-        <button onClick={next} className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${navButton}`} aria-label="Next month">
-          <ChevronRight className="h-5 w-5" />
+        <button onClick={prev} className={navButton} aria-label="Previous month">
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        <button onClick={next} className={navButton} aria-label="Next month">
+          <ChevronRight className="h-4 w-4" />
         </button>
       </div>
 
-      <div className={`grid grid-cols-7 border-b ${darkMode ? "border-gray-700" : "border-gray-100"}`}>
+      <div className="grid grid-cols-7 border-b" style={{ borderColor: line }}>
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-          <div key={day} className={`py-2 text-center text-xs font-medium ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
+          <div
+            key={day}
+            className={`pb-2 text-center text-[11px] font-semibold tracking-[0.08em] uppercase sm:text-left sm:pl-2.5 ${darkMode ? "text-gray-500" : "text-gray-400"}`}
+          >
             {narrow ? day.charAt(0) : day}
           </div>
         ))}
@@ -185,6 +226,7 @@ export default function CalendarGrid({
           const selected = selectedDayKey === key;
           const hasEvents = dayEvents.length > 0;
           const clickable = hasEvents && onDayClick;
+          const lastRow = index >= days.length - 7;
 
           return (
             <div
@@ -203,20 +245,23 @@ export default function CalendarGrid({
                     }
                   : undefined
               }
-              className={`relative min-h-14 border-b border-r p-1 transition-colors sm:min-h-24 sm:p-1.5 ${index % 7 === 6 ? "border-r-0" : ""} ${
-                !inMonth
-                  ? darkMode ? "bg-gray-800/60" : "bg-gray-50"
-                  : darkMode ? "bg-gray-900" : "bg-white"
-              } ${clickable ? (darkMode ? "cursor-pointer hover:bg-gray-800" : "cursor-pointer hover:bg-gray-50") : ""}`}
+              className={`relative min-h-14 p-1 transition-colors sm:min-h-[6.5rem] sm:p-1.5 ${
+                clickable ? (darkMode ? "cursor-pointer hover:bg-white/[0.03]" : "cursor-pointer hover:bg-gray-50/80") : ""
+              } ${!inMonth ? (darkMode ? "bg-black/20" : "bg-gray-50/60") : ""}`}
               style={{
-                borderColor: darkMode ? "#374151" : "#f3f4f6",
+                borderRight: index % 7 === 6 ? undefined : `1px solid ${line}`,
+                borderBottom: lastRow ? undefined : `1px solid ${line}`,
                 boxShadow: selected ? `inset 0 0 0 2px ${accent}` : undefined,
               }}
             >
-              <div className="mb-1 flex justify-center sm:justify-end">
+              <div className="mb-1 flex justify-center sm:justify-start">
                 <span
-                  className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium ${
-                    isTodayCell ? "" : inMonth ? (darkMode ? "text-gray-200" : "text-gray-700") : "text-gray-400"
+                  className={`flex h-7 w-7 items-center justify-center rounded-full text-[13px] ${
+                    isTodayCell
+                      ? "font-bold"
+                      : inMonth
+                        ? darkMode ? "font-medium text-gray-200" : "font-medium text-gray-700"
+                        : darkMode ? "text-gray-600" : "text-gray-300"
                   }`}
                   style={isTodayCell ? { backgroundColor: accent, color: textOn(accent) } : undefined}
                 >
@@ -226,8 +271,8 @@ export default function CalendarGrid({
 
               {narrow || style === "compact" ? (
                 hasEvents && (
-                  <div className="flex flex-wrap justify-center gap-1 sm:justify-start">
-                    {dayEvents.slice(0, narrow ? 3 : 5).map((event) => (
+                  <div className="flex flex-wrap justify-center gap-1 sm:justify-start sm:px-1">
+                    {dayEvents.slice(0, narrow ? 3 : 6).map((event) => (
                       <span
                         key={event.id}
                         onClick={narrow ? undefined : (e) => { e.stopPropagation(); onEventClick(event); }}
@@ -236,85 +281,20 @@ export default function CalendarGrid({
                         title={pastTitle(event)}
                       />
                     ))}
-                    {dayEvents.length > (narrow ? 3 : 5) && (
+                    {dayEvents.length > (narrow ? 3 : 6) && (
                       <span className={`text-[10px] leading-none ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
-                        +{dayEvents.length - (narrow ? 3 : 5)}
+                        +{dayEvents.length - (narrow ? 3 : 6)}
                       </span>
                     )}
                   </div>
                 )
               ) : (
-                <div className="space-y-0.5">
-                  {style === "image" ? (
-                    <>
-                      {dayEvents.slice(0, 2).map((event) => (
-                        <button
-                          key={event.id}
-                          onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
-                          className={`flex w-full items-center gap-1 truncate rounded px-0.5 text-left transition-colors ${darkMode ? "hover:bg-gray-700" : "hover:bg-gray-100"}${pastClass(event)}`}
-                          title={pastTitle(event)}
-                        >
-                          {event.thumbnailUrl || event.imageUrl ? (
-                            <img
-                              src={(event.thumbnailUrl || event.imageUrl)!}
-                              alt=""
-                              loading="lazy"
-                              className={`h-4 w-4 shrink-0 rounded-sm ${event.thumbnailUrl ? "object-contain" : "object-cover"}`}
-                            />
-                          ) : (
-                            <span
-                              className="h-2 w-2 shrink-0 rounded-full"
-                              style={{ backgroundColor: event.category?.color ?? accent }}
-                            />
-                          )}
-                          <span className={`truncate text-[11px] font-medium ${darkMode ? "text-gray-200" : "text-gray-700"}`}>
-                            {event.title}
-                          </span>
-                        </button>
-                      ))}
-                      {dayEvents.length > 2 && (
-                        <p className={`px-1 text-[11px] font-medium ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
-                          +{dayEvents.length - 2} more
-                        </p>
-                      )}
-                    </>
-                  ) : style === "minimal" ? (
-                    <>
-                      {dayEvents.slice(0, 2).map((event) => (
-                        <button
-                          key={event.id}
-                          onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
-                          className={`w-full truncate text-left text-[11px] ${darkMode ? "text-gray-300 hover:text-white" : "text-gray-600 hover:text-gray-900"}${pastClass(event)}`}
-                          title={pastTitle(event)}
-                        >
-                          {event.title}
-                        </button>
-                      ))}
-                      {dayEvents.length > 2 && (
-                        <p className={`text-[11px] ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
-                          +{dayEvents.length - 2} more
-                        </p>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      {dayEvents.slice(0, 3).map((event) => (
-                        <button
-                          key={event.id}
-                          onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
-                          className={`w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] font-medium transition-[filter] hover:brightness-110${pastClass(event)}`}
-                          title={pastTitle(event)}
-                          style={{ backgroundColor: event.category?.color ?? accent, color: textOn(event.category?.color ?? accent) }}
-                        >
-                          {event.dateOnly ? event.title : `${formatInZone(event.startAt, "h:mma", zone).toLowerCase()} ${event.title}`}
-                        </button>
-                      ))}
-                      {dayEvents.length > 3 && (
-                        <p className={`px-1 text-[11px] font-medium ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
-                          +{dayEvents.length - 3} more
-                        </p>
-                      )}
-                    </>
+                <div className="space-y-[3px]">
+                  {dayEvents.slice(0, maxShown).map(pill)}
+                  {dayEvents.length > maxShown && (
+                    <p className={`px-1 text-[11px] font-semibold ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
+                      +{dayEvents.length - maxShown} more
+                    </p>
                   )}
                 </div>
               )}

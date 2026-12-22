@@ -114,7 +114,7 @@ export default async function CalendarPage({
                 className="mx-auto mb-3 h-12 w-auto max-w-[200px] object-contain sm:h-16"
               />
             )}
-            <h1 className={`text-xl font-semibold sm:text-2xl ${darkMode ? "text-gray-100" : "text-gray-900"}`}>
+            <h1 className={`text-xl font-semibold tracking-tight sm:text-[1.7rem] ${darkMode ? "text-gray-100" : "text-gray-900"}`}>
               {tenant.name}
             </h1>
             <p className={`mt-1 text-sm ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
