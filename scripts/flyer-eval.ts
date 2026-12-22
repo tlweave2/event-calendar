@@ -24,7 +24,7 @@
 //
 // Results are printed and saved to eval-results/<timestamp>.json.
 
-import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import Anthropic from "@anthropic-ai/sdk";
 import sharp from "sharp";
 import { flyerPrompt, normalizeTimes, scanCost } from "../src/lib/flyer-extraction";
@@ -79,7 +79,10 @@ const flag = (name: string) => {
 };
 const run = args.includes("--run");
 const limit = Number(flag("--limit") ?? Infinity);
-const csvPath = flag("--csv") ?? "eval-data/flyers.csv";
+// --set eval-data/sets/<name> scores against a frozen set (see
+// scripts/flyer-set-freeze.ts): its answers, labels and local images.
+const setDir = flag("--set");
+const csvPath = setDir ? `${setDir}/answers.csv` : (flag("--csv") ?? "eval-data/flyers.csv");
 const wanted = flag("--configs")?.split(",");
 const maxPerCalendar = Number(flag("--max-per-calendar") ?? Infinity);
 
@@ -121,7 +124,8 @@ type Flyer = {
 // Optional labels from a separate pass (one JSON object per line:
 // {"eventId": "...", "isFlyer": true, "showsDate": true, ...}); see Label.
 const labels = new Map<string, Label>();
-const labelsPath = flag("--labels");
+const labelsPath =
+  flag("--labels") ?? (setDir && existsSync(`${setDir}/labels.jsonl`) ? `${setDir}/labels.jsonl` : undefined);
 if (labelsPath) {
   for (const line of readFileSync(labelsPath, "utf8").split("\n")) {
     if (!line.trim()) continue;
@@ -197,12 +201,14 @@ type Result = {
   ms: number;
 };
 
-async function loadImage(url: string, maxSide?: number): Promise<{ data: string; mediaType: string }> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`image ${res.status}`);
-  const buf = Buffer.from(await res.arrayBuffer());
+async function loadImage(url: string, maxSide?: number, eventId?: string): Promise<{ data: string; mediaType: string }> {
+  // A frozen set reads its own copy of the image, so the flyer can't change under it.
+  const local = setDir && eventId ? `${setDir}/images/${eventId}.png` : undefined;
+  const res = local ? undefined : await fetch(url);
+  if (res && !res.ok) throw new Error(`image ${res.status}`);
+  const buf = local ? readFileSync(local) : Buffer.from(await res!.arrayBuffer());
   if (!maxSide) {
-    const mediaType = res.headers.get("content-type")?.split(";")[0] ?? "image/jpeg";
+    const mediaType = local ? "image/png" : (res!.headers.get("content-type")?.split(";")[0] ?? "image/jpeg");
     return { data: buf.toString("base64"), mediaType };
   }
   const small = await sharp(buf)
@@ -261,7 +267,7 @@ async function runOne(flyer: Flyer, config: Config): Promise<Result> {
   const base = { eventId: flyer.eventId, config: config.name, inputTokens: 0, outputTokens: 0 };
   const started = Date.now();
   try {
-    const image = await loadImage(flyer.imageUrl, config.maxSide);
+    const image = await loadImage(flyer.imageUrl, config.maxSide, flyer.eventId);
     if (config.openai) {
       const out = await callOpenAICompatible(config, image, flyerPrompt(flyer.year));
       const usage = { inputTokens: out.inputTokens, outputTokens: out.outputTokens };

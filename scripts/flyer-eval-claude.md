@@ -57,3 +57,23 @@ for the date, and no times stored wrong by the old time-zone bug. Without
 Add `--max-per-calendar 40` to keep the biggest calendar from deciding the
 score. Compare with API or local models on the same file, for example
 `--run --configs haiku,ollama:qwen2.5vl:7b` (API setups cost money).
+
+## Save it as a fixed set
+
+Once the labels and reads are done, freeze the set so every later run is
+scored on the same flyers, with the time-zone fixes built in:
+
+    npx tsx scripts/flyer-set-freeze.ts --name flyers-v1 \
+      --fix-times-from eval-data/claude-reads.jsonl
+
+This writes eval-data/sets/flyers-v1 (answers, labels, image copies and a
+manifest with each image's hash and every time fix). A set never changes: a
+new version gets a new name. Score any run against it with `--set`:
+
+    npx tsx scripts/flyer-eval.ts --set eval-data/sets/flyers-v1 \
+      --reads eval-data/claude-reads.jsonl --name claude-code
+    npx tsx scripts/flyer-eval.ts --set eval-data/sets/flyers-v1 --run \
+      --configs ollama:qwen2.5vl:7b
+
+Keep it off GitHub (eval-data is ignored): it's organizers' data. Back it up
+somewhere private.
