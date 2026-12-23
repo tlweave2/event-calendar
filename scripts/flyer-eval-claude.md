@@ -81,3 +81,24 @@ new version gets a new name. Score any run against it with `--set`:
 
 Keep it off GitHub (eval-data is ignored): it's organizers' data. Back it up
 somewhere private.
+
+## Hand-checked answer key
+
+Published values were edited by organizers who started from the AI's guess,
+so the fairest score is against what each flyer actually says.
+
+1. Build the review page (it suggests an answer for each field from the
+   published value, each model's read and your review verdicts):
+
+       npx tsx scripts/flyer-key-build.ts --set eval-data/sets/flyers-v3 \
+         --reads claude=eval-data/claude-reads.jsonl --results eval-results/<qwen run>.json \
+         --review eval-data/review-v3.jsonl
+
+2. Open eval-data/sets/flyers-v3/key-review.html. Flyers where everything
+   agrees are already marked done; check the rest, press "Download key" and
+   move key.jsonl into eval-data/sets/flyers-v3/.
+3. Score every model against it, with wrong and made-up answers counted apart
+   from blanks:
+
+       npx tsx scripts/flyer-key-score.ts --set eval-data/sets/flyers-v3 \
+         --reads claude=eval-data/claude-reads.jsonl --results eval-results/<qwen run>.json --show-wrong 20
