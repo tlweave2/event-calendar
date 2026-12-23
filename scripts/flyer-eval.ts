@@ -14,6 +14,7 @@
 //   ollama:<model>   a local vision model at http://localhost:11434 (no key, no cost)
 //   e.g. --configs sonnet,haiku,ollama:qwen2.5vl:7b
 // --max-per-calendar N keeps one big calendar from deciding the score.
+// --flyers-only (with labels) runs only on images labeled as flyers.
 //
 // Score reads made some other way (e.g. a Claude Code session reading the
 // images itself, see scripts/flyer-eval-claude.md), with no API calls:
@@ -135,8 +136,13 @@ if (labelsPath) {
   }
 }
 
+// --flyers-only skips images the labels call "not a flyer" and junk test
+// rows: they're never scored, so running a model on them only costs time.
+const flyersOnly = args.includes("--flyers-only");
+
 const perCalendar = new Map<string, number>();
 const flyers: Flyer[] = parseCsv(readFileSync(csvPath, "utf8"))
+  .filter((r) => !flyersOnly || (labels.get(r.event_id)?.isFlyer === true && !isJunkTitle(r.title ?? "")))
   .filter((r) => {
     const n = (perCalendar.get(r.tenant ?? "") ?? 0) + 1;
     perCalendar.set(r.tenant ?? "", n);
