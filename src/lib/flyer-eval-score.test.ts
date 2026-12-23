@@ -111,3 +111,16 @@ test("labels can say a field isn't on the flyer", async () => {
     "date", "start time", "title", "venue",
   ]);
 });
+
+test("close match handles hyphens, acronyms, plurals and street addresses", async () => {
+  const { scoreClose } = await import("./flyer-eval-score");
+  const s = scoreClose(
+    { title: "Creative Coworking", locationName: "Tabla Restaurant locations", address: "1160 1st Ave", cost: "" },
+    { ...truth, title: "Creative Co-working", locationName: "All Tabla Restaurant Location", address: "1160 1st Avenue, King of Prussia, PA 19406", cost: "" },
+  );
+  assert.equal(s.title, true);
+  assert.equal(s.venue, true);
+  assert.equal(scoreClose({ locationName: "HMS" }, { ...truth, locationName: "Houston Media Source" }).venue, true);
+  assert.equal(scoreClose({ address: "203 Main St" }, { ...truth, address: "205 Main Street" }).address, false);
+  assert.equal(scoreClose({ title: "Net Gala Ball" }, { ...truth, title: "Celebrating 40 Years of Media Access" }).title, false);
+});

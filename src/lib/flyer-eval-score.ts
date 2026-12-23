@@ -169,7 +169,7 @@ const ABBREV: Record<string, string> = {
   st: "street", ave: "avenue", av: "avenue", blvd: "boulevard", rd: "road", dr: "drive", ln: "lane",
   ct: "court", hwy: "highway", pkwy: "parkway", pl: "place", sq: "square", ne: "northeast", nw: "northwest",
   se: "southeast", sw: "southwest", n: "north", s: "south", e: "east", w: "west", mt: "mount", ft: "fort",
-  co: "company", ctr: "center", centre: "center", "&": "and",
+  ctr: "center", centre: "center", "&": "and",
 };
 /** Words for a close match: no case, punctuation, years, ordinals or common abbreviations. */
 const tokens = (s: unknown) =>
@@ -180,6 +180,7 @@ const tokens = (s: unknown) =>
       .replace(/[^a-z0-9&]+/g, " ")
       .split(" ")
       .map((w) => ABBREV[w] ?? w)
+      .map((w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w))
       .filter((w) => w && !STOP.has(w) && !/^(19|20)\d\d$/.test(w) && !/^\d+(st|nd|rd|th)$/.test(w)),
   );
 
@@ -188,6 +189,16 @@ function closeWords(a: unknown, b: unknown): boolean {
   const x = tokens(a);
   const y = tokens(b);
   if (!x.size || !y.size) return !x.size && !y.size;
+  // Spacing and hyphens ("Co-working" vs "Coworking"): one run of letters inside the other.
+  const flat = (t: Set<string>) => [...t].join("");
+  const fx = flat(x);
+  const fy = flat(y);
+  if (fx.length >= 4 && fy.length >= 4 && (fx.includes(fy) || fy.includes(fx))) return true;
+  // An acronym on one side ("HMS" vs "Houston Media Source").
+  const initials = (t: Set<string>) => [...t].map((w) => w[0]).join("");
+  if ([...x].some((w) => w.length >= 2 && w === initials(y)) || [...y].some((w) => w.length >= 2 && w === initials(x))) {
+    return true;
+  }
   if (x.size === 1 || y.size === 1) {
     // One word on a side ("Bothell" vs "UW Bothell") matches if the other has it.
     const [one, other] = x.size === 1 ? [x, y] : [y, x];
@@ -216,6 +227,25 @@ export function scoreClose(fields: Record<string, unknown>, truth: Truth) {
     cost: closeCost(fields.cost, truth.cost),
     title: closeWords(fields.title, truth.title),
     venue: closeWords(fields.locationName, truth.locationName),
-    address: closeWords(fields.address, truth.address),
+    address: closeAddress(fields.address, truth.address),
   };
+}
+
+/** Address: the same house number and street name, ignoring city, state and zip. */
+function closeAddress(a: unknown, b: unknown): boolean {
+  const street = (s: unknown) => {
+    const t = (typeof s === "string" ? s : "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .split(" ")
+      .filter(Boolean)
+      .map((w) => ABBREV[w] ?? w);
+    const i = t.findIndex((w) => /^\d+[a-z]?$/.test(w));
+    return i >= 0 && t[i + 1] ? `${t[i]} ${t[i + 1]}` : "";
+  };
+  const x = street(a);
+  const y = street(b);
+  // Two different house numbers are different addresses, whatever else matches.
+  if (x && y) return x === y;
+  return closeWords(a, b);
 }

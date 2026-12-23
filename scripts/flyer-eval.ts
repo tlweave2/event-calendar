@@ -389,12 +389,14 @@ function report(results: Result[]) {
     date: "startLocal", "start time": "startLocal", "end time": "endLocal", cost: "cost",
     title: "title", venue: "locationName", address: "address",
   };
-  const labelKey: Partial<Record<Field, keyof Label>> = {
-    "end time": "showsEndTime", cost: "showsCost", venue: "showsVenue", address: "showsAddress",
+  const labelKey: Record<Field, keyof Label | undefined> = {
+    date: "showsDate", "start time": "showsTime", "end time": "showsEndTime", cost: "showsCost",
+    title: undefined, venue: "showsVenue", address: "showsAddress",
   };
   const addedLater = (r: Result, f: Field) => {
     const k = labelKey[f];
-    if (!k || labels.get(r.eventId)?.[k] !== undefined) return false;
+    // A label that says the flyer shows the field makes a blank read a real miss.
+    if (k && labels.get(r.eventId)?.[k] === true) return false;
     const model = String(r.fields?.[fieldKey[f]] ?? "").trim();
     return !model && !!String(byId.get(r.eventId)?.truth[truthKey[f]] ?? "").trim();
   };
@@ -416,7 +418,7 @@ function report(results: Result[]) {
       const counted = scored.filter((r) => counts(r, f));
       row[`${f}~`] = pct(counted.filter((r) => close(r)[f]).length, counted.length);
     }
-    const later = (["end time", "cost", "venue", "address"] as Field[])
+    const later = (["title", "end time", "cost", "venue", "address"] as Field[])
       .map((f) => `${f} ${scored.filter((r) => r.counted!.includes(f) && addedLater(r, f)).length}`)
       .join(", ");
     row["set aside: blank read, published filled"] = later;
@@ -441,6 +443,50 @@ function report(results: Result[]) {
       "several dates": n((x) => !!x.l?.isFlyer && !!x.l.multipleDates),
       "one date of a series": n((x) => !!x.l?.isFlyer && x.f.inSeries),
     });
+  }
+
+  // --review <jsonl> compares the automatic score with a hand review of the
+  // misses: one line per miss, {"eventId", "field", "verdict"} where verdict is
+  // misread, published_wrong, scorer_strict or unclear. Shows how far the
+  // automatic score is from the reviewed one, and which reviewed rows the
+  // close match still rejects.
+  const reviewPath = flag("--review");
+  if (reviewPath) {
+    const verdicts = new Map<string, string>();
+    for (const line of readFileSync(reviewPath, "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      const v = JSON.parse(line) as { eventId: string; field: Field; verdict: string };
+      verdicts.set(`${v.eventId}|${v.field}`, v.verdict);
+    }
+    for (const config of configs) {
+      const scored = results.filter((r) => r.config === config.name && r.score && r.counted);
+      const table: Record<string, string>[] = [];
+      const stillStrict: Record<string, string>[] = [];
+      for (const f of FIELDS) {
+        const counted = scored.filter((r) => counts(r, f));
+        const isClose = (r: Result) => (f in close(r) ? close(r)[f as "cost" | "title" | "venue" | "address"] : false);
+        const auto = counted.filter((r) => r.score![f] || isClose(r)).length;
+        const misreads = counted.filter((r) => !r.score![f] && verdicts.get(`${r.eventId}|${f}`) === "misread").length;
+        table.push({
+          field: f,
+          scored: String(counted.length),
+          "auto (exact or close)": pct(auto, counted.length),
+          "reviewed (misreads only)": pct(counted.length - misreads, counted.length),
+        });
+        for (const r of counted.filter((r) => !r.score![f] && !isClose(r) && verdicts.get(`${r.eventId}|${f}`) === "scorer_strict")) {
+          stillStrict.push({
+            field: f,
+            event: r.eventId.slice(0, 8),
+            model: String(r.fields![fieldKey[f]] ?? "").slice(0, 45),
+            published: String(byId.get(r.eventId)!.truth[truthKey[f]] ?? "").slice(0, 45),
+          });
+        }
+      }
+      console.log(`\nAutomatic vs reviewed, ${config.name}:`);
+      console.table(table);
+      console.log(`Reviewed as "scorer too strict" but still rejected: ${stillStrict.length}`);
+      if (stillStrict.length) console.table(stillStrict.slice(0, 40));
+    }
   }
 
   // --show-misses N prints up to N misses per field, model vs published, so
