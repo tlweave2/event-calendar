@@ -97,28 +97,33 @@ export const LIMITS = {
 const RETENTION_MS = Math.max(...Object.values(LIMITS).map((rule) => rule.windowMs));
 
 /**
- * Checks every rule first, and records a hit against each only if all pass,
- * so a blocked request doesn't use up the allowance. Returns false when any
- * rule is over its limit.
+ * Records a hit against every rule, then counts. Recording first means requests
+ * arriving at the same instant see each other and can't all slip under a limit.
+ * A blocked request's hits are removed again, so it doesn't use up the
+ * allowance. Returns false when any rule is over its limit.
  */
 export async function consumeRateLimits(
   checks: { rule: RateLimitRule; value: string }[],
 ): Promise<boolean> {
   const now = Date.now();
-  const keyed = checks.map(({ rule, value }) => ({ rule, key: hashKey(value) }));
+  const hits = checks.map(({ rule, value }) => ({
+    rule,
+    row: { id: crypto.randomUUID(), kind: rule.kind, key: hashKey(value) },
+  }));
+
+  await prisma.rateLimitHit.createMany({ data: hits.map((hit) => hit.row) });
 
   const counts = await Promise.all(
-    keyed.map(({ rule, key }) =>
+    hits.map(({ rule, row }) =>
       prisma.rateLimitHit.count({
-        where: { kind: rule.kind, key, createdAt: { gte: new Date(now - rule.windowMs) } },
+        where: { kind: row.kind, key: row.key, createdAt: { gte: new Date(now - rule.windowMs) } },
       }),
     ),
   );
-  if (counts.some((count, i) => count >= keyed[i].rule.limit)) return false;
-
-  await prisma.rateLimitHit.createMany({
-    data: keyed.map(({ rule, key }) => ({ kind: rule.kind, key })),
-  });
+  if (counts.some((count, i) => count > hits[i].rule.limit)) {
+    await prisma.rateLimitHit.deleteMany({ where: { id: { in: hits.map((hit) => hit.row.id) } } });
+    return false;
+  }
 
   // Keep the table small without needing a cron job.
   if (Math.random() < 0.02) {
