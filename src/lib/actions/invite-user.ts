@@ -10,6 +10,8 @@ import { checkAdminUserLimit } from "@/lib/plan-limits";
 import { Role } from "@generated/prisma/enums";
 import { isDemoTenant } from "@/lib/demo-guard";
 import { canInvite } from "@/lib/invite-rules";
+import { mayEmail } from "@/lib/email-guard";
+import { LIMITS, consumeRateLimits } from "@/lib/spam-guard";
 
 const inviteSchema = z.object({
   email: z.string().email(),
@@ -43,7 +45,7 @@ export async function inviteUser(
     where: { id: session.user.tenantId },
   });
   if (!tenant) return;
-  if (isDemoTenant(tenant.id, tenant.slug)) {
+  if (tenant.isDemoSandbox || isDemoTenant(tenant.id, tenant.slug)) {
     redirect("/admin/settings?invite_error=Invites+are+disabled+in+demo+mode.");
   }
 
@@ -68,6 +70,12 @@ export async function inviteUser(
   }
 
   const email = parsed.data.email.toLowerCase();
+  if (
+    !(await consumeRateLimits([{ rule: LIMITS.invitesPerTenant, value: tenant.id }])) ||
+    !(await mayEmail(tenant, email, LIMITS.inviteePerEmail))
+  ) {
+    redirect("/admin/settings?invite_error=Too+many+invites.+Please+try+again+tomorrow.");
+  }
   const role = parsed.data.role;
   const token = `${role.toLowerCase()}.${crypto.randomUUID()}`;
   const identifier = `${tenant.id}:${email}`;

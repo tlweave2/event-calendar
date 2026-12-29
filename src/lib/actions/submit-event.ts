@@ -5,6 +5,8 @@ import { auth } from "@/lib/auth";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { sendAdminNotification, sendSubmissionConfirmation } from "@/lib/email";
+import { mayEmail } from "@/lib/email-guard";
+import { verifyTurnstile } from "@/lib/turnstile";
 import { checkEventLimit } from "@/lib/plan-limits";
 import { createEventSeries } from "./create-event-series";
 import { getTenantTimeZone } from "@/lib/tenant-time-zone";
@@ -34,6 +36,7 @@ const submitEventSchema = z.object({
   // Anti-spam: signed render timestamp, and a hidden field people never fill.
   formToken: z.string().max(200).optional(),
   website: z.string().max(500).optional(),
+  turnstileToken: z.string().max(2048).optional(),
   // The AI flyer scan that filled this form, if any.
   extractionId: z.string().uuid().optional(),
 });
@@ -54,7 +57,7 @@ export async function submitEvent(input: SubmitEventInput): Promise<SubmitResult
     };
   }
 
-  const { tenantSlug, formToken, website, extractionId, ...data } = parsed.data;
+  const { tenantSlug, formToken, website, turnstileToken, extractionId, ...data } = parsed.data;
 
   const tenant = await prisma.tenant.findUnique({
     where: { slug: tenantSlug },
@@ -103,8 +106,16 @@ export async function submitEvent(input: SubmitEventInput): Promise<SubmitResult
       };
     }
 
+    const ip = await getClientIp();
+    if (!(await verifyTurnstile(turnstileToken, ip))) {
+      return {
+        success: false,
+        errors: { _form: ["Please complete the verification check and try again."] },
+      };
+    }
+
     const allowed = await consumeRateLimits([
-      { rule: LIMITS.submitPerIp, value: await getClientIp() },
+      { rule: LIMITS.submitPerIp, value: ip },
       { rule: LIMITS.submitPerEmail, value: `${tenant.id}:${data.submitterEmail}` },
     ]);
     if (!allowed) {
@@ -150,17 +161,17 @@ export async function submitEvent(input: SubmitEventInput): Promise<SubmitResult
       select: { id: true },
     });
 
-    sendSubmissionConfirmation({
-      to: data.submitterEmail,
-      submitterName: data.submitterName ?? "there",
-      eventTitle: `${data.title} (${data.occurrences} occurrences)`,
-      eventId: firstEvent?.id ?? seriesResult.seriesId,
-      tenantName: tenant.name,
-    }).catch((err) =>
-      console.error("[email] submission confirmation failed:", err)
-    );
+    if (await mayEmail(tenant, data.submitterEmail, LIMITS.confirmPerEmail)) {
+      sendSubmissionConfirmation({
+        to: data.submitterEmail,
+        eventId: firstEvent?.id ?? seriesResult.seriesId,
+        tenantName: tenant.name,
+      }).catch((err) =>
+        console.error("[email] submission confirmation failed:", err)
+      );
+    }
 
-    if (!isAdmin) {
+    if (!isAdmin && !tenant.isDemoSandbox) {
       const admins = await prisma.user.findMany({
         where: { tenantId: tenant.id },
         select: { email: true },
@@ -222,17 +233,17 @@ export async function submitEvent(input: SubmitEventInput): Promise<SubmitResult
   });
 
   // Fire confirmation email - non-blocking
-  sendSubmissionConfirmation({
-    to: data.submitterEmail,
-    submitterName: data.submitterName ?? "there",
-    eventTitle: data.title,
-    eventId: event.id,
-    tenantName: tenant.name,
-  }).catch((err) =>
-    console.error("[email] submission confirmation failed:", err)
-  );
+  if (await mayEmail(tenant, data.submitterEmail, LIMITS.confirmPerEmail)) {
+    sendSubmissionConfirmation({
+      to: data.submitterEmail,
+      eventId: event.id,
+      tenantName: tenant.name,
+    }).catch((err) =>
+      console.error("[email] submission confirmation failed:", err)
+    );
+  }
 
-  if (!isAdmin) {
+  if (!isAdmin && !tenant.isDemoSandbox) {
     const admins = await prisma.user.findMany({
       where: { tenantId: tenant.id },
       select: { email: true },

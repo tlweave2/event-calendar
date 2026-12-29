@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { sendModerationNotice } from "@/lib/email";
+import { mayEmail } from "@/lib/email-guard";
 import { DEMO_LOCK_MESSAGE, isDemoTenant } from "@/lib/demo-guard";
 import { deliverWebhook } from "@/lib/webhook";
 
@@ -76,7 +77,11 @@ export async function moderateEvent(input: {
     }).catch((err) => console.error("[webhook] event.approved failed:", err));
   }
 
-  if (updatedEvent?.submitterEmail && action !== "PENDING") {
+  if (
+    updatedEvent?.submitterEmail &&
+    action !== "PENDING" &&
+    (await mayEmail(updatedEvent.tenant, updatedEvent.submitterEmail))
+  ) {
     const calendarUrl = `${process.env.NEXTAUTH_URL}/embed/${updatedEvent.tenant.slug}/calendar`;
 
     sendModerationNotice({
