@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { sendModerationNotice } from "@/lib/email";
+import { mayEmail } from "@/lib/email-guard";
 import { DEMO_LOCK_MESSAGE, isDemoTenant } from "@/lib/demo-guard";
 import { deliverWebhook } from "@/lib/webhook";
 
@@ -14,7 +15,7 @@ type EventWithTenant = {
   status: "PENDING" | "APPROVED" | "REJECTED";
   submitterEmail: string | null;
   submitterName: string | null;
-  tenant: { name: string; slug: string };
+  tenant: { name: string; slug: string; isDemoSandbox: boolean };
 };
 
 const bulkModerateSchema = z.object({
@@ -82,20 +83,24 @@ export async function bulkModerateEvents(input: {
   }
 
   if (action !== "PENDING") {
-    await Promise.all(
+    // One notice per person and title: approving a repeating series must not
+    // send them an email for every date.
+    const notices = new Map(
       events
-        .filter((event: EventWithTenant) => event.submitterEmail)
-        .map((event: EventWithTenant) =>
-          sendModerationNotice({
-            to: event.submitterEmail!,
-            submitterName: event.submitterName ?? "there",
-            eventTitle: event.title,
-            tenantName: event.tenant.name,
-            action: action === "APPROVED" ? "approved" : "rejected",
-            calendarUrl: `${process.env.NEXTAUTH_URL}/embed/${event.tenant.slug}/calendar`,
-          }).catch((err) => console.error("[email] bulk moderation notice failed:", err))
-        )
+        .filter((event) => event.submitterEmail)
+        .map((event) => [`${event.submitterEmail}\n${event.title}`, event]),
     );
+    for (const event of notices.values()) {
+      if (!(await mayEmail(event.tenant, event.submitterEmail!))) continue;
+      await sendModerationNotice({
+        to: event.submitterEmail!,
+        submitterName: event.submitterName ?? "there",
+        eventTitle: event.title,
+        tenantName: event.tenant.name,
+        action: action === "APPROVED" ? "approved" : "rejected",
+        calendarUrl: `${process.env.NEXTAUTH_URL}/embed/${event.tenant.slug}/calendar`,
+      }).catch((err) => console.error("[email] bulk moderation notice failed:", err));
+    }
   }
 
   revalidatePath("/admin");

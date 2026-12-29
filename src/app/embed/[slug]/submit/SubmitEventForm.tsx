@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Script from "next/script";
 import { flushSync } from "react-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -51,6 +52,7 @@ export default function SubmitEventForm({
   showBadge = true,
   formToken,
   zone,
+  turnstileSiteKey = null,
 }: {
   tenantSlug: string;
   categories: Category[];
@@ -61,6 +63,7 @@ export default function SubmitEventForm({
   formToken: string;
   /** The organization's time zone: times are entered as its local times. */
   zone?: string;
+  turnstileSiteKey?: string | null;
 }) {
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -222,8 +225,13 @@ export default function SubmitEventForm({
     await Promise.allSettled(tasks);
   };
 
-  const onSubmit = async (values: FormValues) => {
+  const onSubmit = async (values: FormValues, event?: React.BaseSyntheticEvent) => {
     setServerError(null);
+    // Turnstile adds this hidden field to the form once the visitor passes.
+    const form = event?.target as HTMLFormElement | undefined;
+    const turnstileToken = form
+      ? new FormData(form).get("cf-turnstile-response")?.toString()
+      : undefined;
     const result = await submitEvent({
       tenantSlug,
       title: values.title,
@@ -245,6 +253,7 @@ export default function SubmitEventForm({
       formToken,
       website: honeypot || undefined,
       extractionId,
+      turnstileToken,
     });
 
     if (result.success) {
@@ -252,6 +261,8 @@ export default function SubmitEventForm({
     } else {
       const formError = result.errors._form?.[0];
       setServerError(formError ?? "Something went wrong. Please try again.");
+      // Each Turnstile token works only once.
+      (window as Window & { turnstile?: { reset: () => void } }).turnstile?.reset();
     }
   };
 
@@ -615,6 +626,13 @@ export default function SubmitEventForm({
                 Powered by Eventful
               </a>
             </div>
+          )}
+
+          {turnstileSiteKey && (
+            <>
+              <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" />
+              <div className="cf-turnstile" data-sitekey={turnstileSiteKey} />
+            </>
           )}
 
           <Button

@@ -5,10 +5,13 @@ const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
   : null;
 
+/** Names and titles are typed by the public: never let them become markup. */
+function esc(value: string): string {
+  return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
 type SubmissionConfirmationProps = {
   to: string;
-  submitterName: string;
-  eventTitle: string;
   eventId: string;
   tenantName: string;
 };
@@ -42,32 +45,20 @@ type AdminNotificationProps = {
   adminUrl: string;
 };
 
+// Goes to whatever address was typed into a public form, so it carries none of
+// the other text from that form.
 function submissionConfirmationHtml({
-  submitterName,
-  eventTitle,
   eventId,
   tenantName,
 }: Omit<SubmissionConfirmationProps, "to">) {
   return `
     <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#111">
       <h2 style="font-size:18px;margin-bottom:4px">Event Received</h2>
-      <p style="color:#555;margin-top:0">Hi ${submitterName},</p>
-      <p>Your event has been submitted to <strong>${tenantName}</strong> and is pending review.</p>
-      <table style="border-collapse:collapse;width:100%;margin:20px 0;font-size:14px">
-        <tr>
-          <td style="padding:8px 12px;background:#f5f5f5;font-weight:600;width:140px">Event</td>
-          <td style="padding:8px 12px;background:#f5f5f5">${eventTitle}</td>
-        </tr>
-        <tr>
-          <td style="padding:8px 12px;font-weight:600">Reference</td>
-          <td style="padding:8px 12px;font-family:monospace">${eventId.slice(0, 8).toUpperCase()}</td>
-        </tr>
-      </table>
-      <p style="font-size:14px;color:#555">
-        You'll receive another email once your event has been reviewed.
-      </p>
+      <p>Your event has been submitted to <strong>${esc(tenantName)}</strong>.</p>
+      <p style="font-size:14px;color:#555">Reference: <span style="font-family:monospace">${eventId.slice(0, 8).toUpperCase()}</span></p>
+      <p style="font-size:14px;color:#555">If you didn't submit an event, you can ignore this email.</p>
       <hr style="border:none;border-top:1px solid #eee;margin:24px 0"/>
-      <p style="font-size:12px;color:#999">Sent by ${tenantName} via Event Calendar</p>
+      <p style="font-size:12px;color:#999">Sent by ${esc(tenantName)} via Event Calendar</p>
     </div>
   `;
 }
@@ -86,16 +77,16 @@ function moderationNoticeHtml({
       <h2 style="font-size:18px;margin-bottom:4px">
         Event ${approved ? "Approved ✓" : "Not Approved"}
       </h2>
-      <p style="color:#555;margin-top:0">Hi ${submitterName},</p>
+      <p style="color:#555;margin-top:0">Hi ${esc(submitterName)},</p>
       ${
         approved
-          ? `<p>Great news - <strong>${eventTitle}</strong> has been approved and is now listed on the ${tenantName} calendar.</p>
+          ? `<p>Great news - <strong>${esc(eventTitle)}</strong> has been approved and is now listed on the ${esc(tenantName)} calendar.</p>
              ${calendarUrl ? `<p><a href="${calendarUrl}" style="color:#2563eb">View the calendar -></a></p>` : ""}`
-          : `<p>Unfortunately, <strong>${eventTitle}</strong> was not approved for the ${tenantName} calendar at this time.</p>
+          : `<p>Unfortunately, <strong>${esc(eventTitle)}</strong> was not approved for the ${esc(tenantName)} calendar at this time.</p>
              <p style="font-size:14px;color:#555">If you have questions, please contact the calendar administrator.</p>`
       }
       <hr style="border:none;border-top:1px solid #eee;margin:24px 0"/>
-      <p style="font-size:12px;color:#999">Sent by ${tenantName} via Event Calendar</p>
+      <p style="font-size:12px;color:#999">Sent by ${esc(tenantName)} via Event Calendar</p>
     </div>
   `;
 }
@@ -104,11 +95,11 @@ function inviteEmailHtml({ tenantName, role, inviteUrl }: Omit<InviteEmailProps,
   return `
     <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#111">
       <h2 style="font-size:18px;margin-bottom:4px">You're invited</h2>
-      <p style="color:#555;margin-top:0">You have been invited to join <strong>${tenantName}</strong> as <strong>${role}</strong>.</p>
+      <p style="color:#555;margin-top:0">You have been invited to join <strong>${esc(tenantName)}</strong> as <strong>${esc(role)}</strong>.</p>
       <p><a href="${inviteUrl}" style="color:#2563eb">Accept invitation -></a></p>
       <p style="font-size:14px;color:#555">If you did not expect this invitation, you can ignore this email.</p>
       <hr style="border:none;border-top:1px solid #eee;margin:24px 0"/>
-      <p style="font-size:12px;color:#999">Sent by ${tenantName} via Event Calendar</p>
+      <p style="font-size:12px;color:#999">Sent by ${esc(tenantName)} via Event Calendar</p>
     </div>
   `;
 }
@@ -135,20 +126,20 @@ function adminNotificationHtml({
   return `
     <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#111">
       <h2 style="font-size:18px;margin-bottom:4px">New Event Submission</h2>
-      <p style="color:#555">A new event has been submitted to <strong>${tenantName}</strong> and needs your review.</p>
+      <p style="color:#555">A new event has been submitted to <strong>${esc(tenantName)}</strong> and needs your review.</p>
       <table style="border-collapse:collapse;width:100%;margin:20px 0;font-size:14px">
         <tr>
           <td style="padding:8px 12px;background:#f5f5f5;font-weight:600;width:140px">Event</td>
-          <td style="padding:8px 12px;background:#f5f5f5">${eventTitle}</td>
+          <td style="padding:8px 12px;background:#f5f5f5">${esc(eventTitle)}</td>
         </tr>
         <tr>
           <td style="padding:8px 12px;font-weight:600">Submitted by</td>
-          <td style="padding:8px 12px">${submitterName}</td>
+          <td style="padding:8px 12px">${esc(submitterName)}</td>
         </tr>
       </table>
       <p><a href="${adminUrl}" style="background:#1a1a18;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-size:14px">Review in dashboard -&gt;</a></p>
       <hr style="border:none;border-top:1px solid #eee;margin:24px 0"/>
-      <p style="font-size:12px;color:#999">Sent by ${tenantName} via Event Calendar</p>
+      <p style="font-size:12px;color:#999">Sent by ${esc(tenantName)} via Event Calendar</p>
     </div>
   `;
 }
@@ -164,7 +155,7 @@ export async function sendSubmissionConfirmation(
   await resend.emails.send({
     from: FROM,
     to: props.to,
-    subject: `Event received: ${props.eventTitle}`,
+    subject: `Event received by ${props.tenantName}`,
     html: submissionConfirmationHtml(props),
   });
 }

@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import SubmitEventForm from "./SubmitEventForm";
 import { recordPageView } from "@/lib/page-views";
 import { createFormToken } from "@/lib/spam-guard";
+import { turnstileSiteKey } from "@/lib/turnstile";
 import { getTenantTimeZone } from "@/lib/tenant-time-zone";
 
 export default async function SubmitPage({
@@ -81,6 +82,7 @@ export default async function SubmitPage({
           showBadge={showBadge}
           formToken={createFormToken(tenant.id)}
           zone={zone}
+          turnstileSiteKey={turnstileSiteKey()}
         />
       </div>
     </div>
