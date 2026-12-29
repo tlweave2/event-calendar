@@ -26,6 +26,9 @@ export async function acceptInvite(input: { token: string }): Promise<void> {
     return;
   }
 
+  // The table also holds password reset and signup links.
+  if (!/^(owner|admin|editor)\./.test(token)) return;
+
   const [tenantId, email] = invite.identifier.split(":");
   if (!tenantId || !email) {
     return;
