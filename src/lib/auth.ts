@@ -4,6 +4,8 @@ import Google from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@generated/prisma/enums";
+import { createCalendar } from "@/lib/create-calendar";
+import { takeRememberedCalendar } from "@/lib/pending-signup";
 
 const isDev = process.env.NODE_ENV === "development";
 const adminLoginEmail = (process.env.ADMIN_LOGIN_EMAIL ?? "admin@test.com").toLowerCase();
@@ -127,14 +129,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return `${baseUrl}/admin`;
     },
 
-    // Google only signs in people who already have an Eventful account
-    // (created a calendar, or accepted an invite). It never creates one.
+    // Google signs in people who already have an Eventful account. It creates a
+    // calendar only when the signup page asked for one (the signed cookie).
     async signIn({ account, profile }) {
       if (account?.provider !== "google") return true;
       if (!profile?.email || profile.email_verified !== true) {
         return "/admin/login?error=GoogleUnverified";
       }
+      const pending = await takeRememberedCalendar();
       const user = await findUserForGoogleEmail(profile.email);
+      if (!user && pending) {
+        await createCalendar({ ...pending, email: profile.email });
+        return true;
+      }
       return user ? true : "/admin/login?error=NoAccount";
     },
 

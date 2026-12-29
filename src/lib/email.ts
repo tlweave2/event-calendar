@@ -220,6 +220,30 @@ export async function sendPasswordResetEmail(props: PasswordResetEmailProps) {
   });
 }
 
+export async function sendSignupEmail(props: { to: string; confirmUrl: string }) {
+  if (!resend) {
+    if (process.env.NODE_ENV === "production") throw new Error("RESEND_API_KEY not set");
+    console.log("[email] signup confirmation url:", props.confirmUrl);
+    return;
+  }
+
+  // Nothing typed into the form goes in this email, so it can't be used to
+  // send someone else's text or links.
+  const { error } = await resend.emails.send({
+    from: FROM,
+    to: props.to,
+    subject: "Confirm your Eventful calendar",
+    html: `
+    <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#111">
+      <h2 style="font-size:18px;margin-bottom:4px">Finish creating your calendar</h2>
+      <p><a href="${props.confirmUrl}" style="color:#2563eb">Confirm your email -></a></p>
+      <p style="font-size:14px;color:#555">This link works for 24 hours. If you didn't ask for it, ignore this email and nothing will be created.</p>
+    </div>
+  `,
+  });
+  if (error) throw new Error(error.message);
+}
+
 export async function sendAdminNotification(props: AdminNotificationProps) {
   if (!resend) {
     console.log("[email] RESEND_API_KEY not set - skipping admin notification");

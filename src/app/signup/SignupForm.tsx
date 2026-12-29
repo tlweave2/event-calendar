@@ -2,41 +2,59 @@
 
 import { useState } from "react";
 import Script from "next/script";
-import { Eye, EyeOff } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { signIn } from "next-auth/react";
 import { z } from "zod";
-import { createTenant } from "@/lib/actions/create-tenant";
+import { requestSignup, startGoogleSignup } from "@/lib/actions/signup";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import AuthShell from "@/components/AuthShell";
+import GoogleMark from "@/components/GoogleMark";
 
 const schema = z.object({
   orgName: z.string().min(2, "Organization name must be at least 2 characters"),
   email: z.string().email("Valid email required"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
-  confirmPassword: z.string(),
-}).refine((data) => data.password === data.confirmPassword, {
-  message: "Passwords do not match",
-  path: ["confirmPassword"],
 });
 
 type FormValues = z.infer<typeof schema>;
 
-type Props = { formToken: string; turnstileSiteKey: string | null };
+// Start the organization in the signer-up's own time zone; they can change it
+// in the setup wizard or Branding settings.
+const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-export default function SignupForm({ formToken, turnstileSiteKey }: Props) {
+type Props = { formToken: string; turnstileSiteKey: string | null; googleEnabled: boolean };
+
+export default function SignupForm({ formToken, turnstileSiteKey, googleEnabled }: Props) {
   const [honeypot, setHoneypot] = useState("");
   const [serverError, setServerError] = useState<string | null>(null);
-  const [showPassword, setShowPassword] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const {
     register,
     handleSubmit,
+    trigger,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
+
+  const continueWithGoogle = async () => {
+    setServerError(null);
+    if (!(await trigger("orgName"))) return;
+    setGoogleLoading(true);
+    const result = await startGoogleSignup({
+      orgName: getValues("orgName"),
+      timezone: browserTimeZone(),
+    });
+    if (!result.success) {
+      setServerError(result.error);
+      setGoogleLoading(false);
+      return;
+    }
+    await signIn("google", { redirectTo: "/signup/complete" });
+  };
 
   const onSubmit = async (values: FormValues, event?: React.BaseSyntheticEvent) => {
     setServerError(null);
@@ -45,33 +63,36 @@ export default function SignupForm({ formToken, turnstileSiteKey }: Props) {
     const turnstileToken = form
       ? new FormData(form).get("cf-turnstile-response")?.toString()
       : undefined;
-    const result = await createTenant({
-      orgName: values.orgName,
-      email: values.email,
-      password: values.password,
+
+    const result = await requestSignup({
+      ...values,
       formToken,
       website: honeypot || undefined,
       turnstileToken,
-      // Start the organization in the signer-up's own time zone; they can
-      // change it in the setup wizard or Branding settings.
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      timezone: browserTimeZone(),
     });
 
     if (!result.success) {
-      const firstError = Object.values(result.errors ?? {}).flat()[0];
-      setServerError(firstError ?? "Something went wrong. Please try again.");
+      setServerError(result.error);
       // Each Turnstile token works only once.
       (window as Window & { turnstile?: { reset: () => void } }).turnstile?.reset();
       return;
     }
-
-    await signIn("credentials", {
-      email: values.email,
-      password: values.password,
-      redirect: true,
-      redirectTo: `/setup/${result.slug}`,
-    });
+    setSentTo(values.email);
   };
+
+  if (sentTo) {
+    return (
+      <AuthShell
+        title="Check your email"
+        subtitle={`We sent a link to ${sentTo}. Click it to finish creating your calendar.`}
+      >
+        <p className="text-sm text-gray-600">
+          Nothing there? Check your spam folder. The link works for 24 hours.
+        </p>
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell
@@ -114,6 +135,25 @@ export default function SignupForm({ formToken, turnstileSiteKey }: Props) {
                 )}
               </div>
 
+              {googleEnabled && (
+                <>
+                  <button
+                    type="button"
+                    onClick={continueWithGoogle}
+                    disabled={googleLoading}
+                    className="flex w-full items-center justify-center gap-2 rounded bg-gray-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-60"
+                  >
+                    <GoogleMark />
+                    {googleLoading ? "Redirecting…" : "Continue with Google"}
+                  </button>
+                  <div className="flex items-center gap-3 text-xs text-gray-500">
+                    <span className="h-px flex-1 bg-gray-200" />
+                    or use your email
+                    <span className="h-px flex-1 bg-gray-200" />
+                  </div>
+                </>
+              )}
+
               <div className="space-y-1">
                 <Label htmlFor="email">Your email</Label>
                 <Input
@@ -127,55 +167,6 @@ export default function SignupForm({ formToken, turnstileSiteKey }: Props) {
                 )}
               </div>
 
-              <div className="space-y-1">
-                <Label htmlFor="password">Password</Label>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder="At least 8 characters"
-                    className="pr-10"
-                    {...register("password")}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600"
-                    tabIndex={-1}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-                {errors.password && (
-                  <p className="text-xs text-red-500">{errors.password.message}</p>
-                )}
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="confirmPassword">Confirm password</Label>
-                <div className="relative">
-                  <Input
-                    id="confirmPassword"
-                    type={showPassword ? "text" : "password"}
-                    className="pr-10"
-                    {...register("confirmPassword")}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600"
-                    tabIndex={-1}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-                {errors.confirmPassword && (
-                  <p className="text-xs text-red-500">{errors.confirmPassword.message}</p>
-                )}
-              </div>
-
               {turnstileSiteKey && (
                 <>
                   <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" />
@@ -186,7 +177,7 @@ export default function SignupForm({ formToken, turnstileSiteKey }: Props) {
               {serverError && <p className="text-sm text-red-500">{serverError}</p>}
 
               <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting ? "Creating…" : "Create calendar"}
+                {isSubmitting ? "Sending…" : "Email me a link"}
               </Button>
             </form>
     </AuthShell>
