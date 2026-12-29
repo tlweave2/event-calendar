@@ -5,12 +5,23 @@ import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { slugify } from "@/lib/slugify";
 import { validTimeZone } from "@/lib/event-time";
+import {
+  LIMITS,
+  canonicalEmail,
+  checkFormToken,
+  consumeRateLimits,
+  getClientIp,
+} from "@/lib/spam-guard";
+import { verifyTurnstile } from "@/lib/turnstile";
 
 const createTenantSchema = z.object({
   orgName: z.string().min(2).max(255),
   email: z.string().email(),
   password: z.string().min(8, "Password must be at least 8 characters"),
   timezone: z.string().max(50).optional(),
+  formToken: z.string().max(200).optional(),
+  website: z.string().max(200).optional(),
+  turnstileToken: z.string().max(2048).optional(),
 });
 
 export async function createTenant(input: {
@@ -18,14 +29,38 @@ export async function createTenant(input: {
   email: string;
   password: string;
   timezone?: string;
+  formToken?: string;
+  website?: string;
+  turnstileToken?: string;
 }) {
   const parsed = createTenantSchema.safeParse(input);
   if (!parsed.success) {
-    return { success: false, errors: parsed.error.flatten().fieldErrors };
+    return { success: false as const, errors: parsed.error.flatten().fieldErrors };
   }
 
   const { orgName, email, password } = parsed.data;
   const timezone = validTimeZone(parsed.data.timezone) ?? "America/New_York";
+
+  const fail = (message: string) => ({ success: false as const, errors: { _form: [message] } });
+
+  const { formToken, website, turnstileToken } = parsed.data;
+  // Deliberately vague, so a bot gets no hint about which check it tripped.
+  if (website || checkFormToken(formToken, "signup") !== "ok") {
+    return fail("That didn't go through. Please reload the page and try again.");
+  }
+
+  const ip = await getClientIp();
+  if (!(await verifyTurnstile(turnstileToken, ip))) {
+    return fail("Please complete the verification check and try again.");
+  }
+
+  const allowed = await consumeRateLimits([
+    { rule: LIMITS.signupPerIp, value: ip },
+    { rule: LIMITS.signupPerEmail, value: canonicalEmail(email) },
+  ]);
+  if (!allowed) {
+    return fail("Too many signups from here. Please wait a while and try again.");
+  }
 
   // Generate a unique slug from org name.
   const baseSlug = slugify(orgName);
@@ -66,5 +101,5 @@ export async function createTenant(input: {
     },
   });
 
-  return { success: true, slug: tenant.slug, tenantId: tenant.id };
+  return { success: true as const, slug: tenant.slug, tenantId: tenant.id };
 }
