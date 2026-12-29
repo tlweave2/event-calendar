@@ -35,13 +35,13 @@ export async function createTenant(input: {
 }) {
   const parsed = createTenantSchema.safeParse(input);
   if (!parsed.success) {
-    return { success: false, errors: parsed.error.flatten().fieldErrors };
+    return { success: false as const, errors: parsed.error.flatten().fieldErrors };
   }
 
   const { orgName, email, password } = parsed.data;
   const timezone = validTimeZone(parsed.data.timezone) ?? "America/New_York";
 
-  const fail = (message: string) => ({ success: false, errors: { _form: [message] } });
+  const fail = (message: string) => ({ success: false as const, errors: { _form: [message] } });
 
   const { formToken, website, turnstileToken } = parsed.data;
   // Deliberately vague, so a bot gets no hint about which check it tripped.
@@ -101,5 +101,5 @@ export async function createTenant(input: {
     },
   });
 
-  return { success: true, slug: tenant.slug, tenantId: tenant.id };
+  return { success: true as const, slug: tenant.slug, tenantId: tenant.id };
 }
