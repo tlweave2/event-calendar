@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { sendPasswordResetEmail } from "@/lib/email";
+import { LIMITS, canonicalEmail, consumeRateLimits, getClientIp } from "@/lib/spam-guard";
 
 const RESET_TOKEN_PREFIX = "reset.";
 const EXPIRY_MS = 1000 * 60 * 60; // 1 hour
@@ -24,6 +25,13 @@ export async function requestPasswordReset(input: { email: string }): Promise<vo
   if (!parsed.success) return;
 
   const email = parsed.data.email.trim().toLowerCase();
+  // Silently drop repeats, so this can't be used to flood someone's inbox.
+  const allowed = await consumeRateLimits([
+    { rule: LIMITS.resetPerIp, value: await getClientIp() },
+    { rule: LIMITS.resetPerEmail, value: canonicalEmail(email) },
+  ]);
+  if (!allowed) return;
+
   // A single email can own a user row on more than one tenant; the reset
   // token covers all of them, same as login already does by email alone.
   const user = await prisma.user.findFirst({ where: { email }, select: { email: true } });

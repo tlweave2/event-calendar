@@ -53,6 +53,18 @@ export function checkFormToken(
   return "ok";
 }
 
+/**
+ * One mailbox, one rate-limit key: Gmail ignores dots and "+tags", which bots
+ * use to make a single address look like many.
+ */
+export function canonicalEmail(email: string): string {
+  const [local = "", domain = ""] = email.trim().toLowerCase().split("@");
+  const base = local.split("+")[0];
+  return domain === "gmail.com" || domain === "googlemail.com"
+    ? `${base.replaceAll(".", "")}@gmail.com`
+    : `${base}@${domain}`;
+}
+
 /** Salted hash so raw IPs and emails are never stored. */
 export function hashKey(value: string): string {
   return hmac(`key:${value.trim().toLowerCase()}`).slice(0, 64);
@@ -72,6 +84,10 @@ export const LIMITS = {
   submitPerEmail: { kind: "submit:email", limit: 10, windowMs: 24 * 60 * 60 * 1000 },
   uploadPerIp: { kind: "upload:ip", limit: 20, windowMs: 60 * 60 * 1000 },
   flyerScanPerIp: { kind: "flyer:ip", limit: 20, windowMs: 60 * 60 * 1000 },
+  signupPerIp: { kind: "signup:ip", limit: 3, windowMs: 60 * 60 * 1000 },
+  signupPerEmail: { kind: "signup:email", limit: 2, windowMs: 24 * 60 * 60 * 1000 },
+  resetPerIp: { kind: "reset:ip", limit: 5, windowMs: 60 * 60 * 1000 },
+  resetPerEmail: { kind: "reset:email", limit: 3, windowMs: 60 * 60 * 1000 },
   demoPerIp: { kind: "demo:ip", limit: 10, windowMs: 60 * 60 * 1000 },
   // Per calendar, counting admin and public scans alike (each costs an API call).
   flyerScansPerTenant: { kind: "flyer:tenant", limit: FLYER_SCANS_PER_MONTH, windowMs: 30 * 24 * 60 * 60 * 1000 },

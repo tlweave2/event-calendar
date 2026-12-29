@@ -103,6 +103,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           }
         }
 
+        // Without this the owner dashboard shows password users as never signed in.
+        await prisma.user
+          .update({ where: { id: user.id }, data: { lastLogin: new Date() } })
+          .catch(() => {});
+
         return {
           id: user.id,
           email: user.email,

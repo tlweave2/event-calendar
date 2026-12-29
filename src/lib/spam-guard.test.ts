@@ -7,8 +7,9 @@ process.env.DATABASE_URL ??= "postgresql://test:test@localhost:5432/test";
 let checkFormToken: typeof import("./spam-guard").checkFormToken;
 let createFormToken: typeof import("./spam-guard").createFormToken;
 let hashKey: typeof import("./spam-guard").hashKey;
+let canonicalEmail: typeof import("./spam-guard").canonicalEmail;
 before(async () => {
-  ({ checkFormToken, createFormToken, hashKey } = await import("./spam-guard"));
+  ({ canonicalEmail, checkFormToken, createFormToken, hashKey } = await import("./spam-guard"));
 });
 
 const t0 = 1_800_000_000_000;
@@ -42,4 +43,9 @@ test("hashKey is stable, case-insensitive and doesn't contain the input", () => 
   assert.notEqual(hashKey("a@example.com"), hashKey("b@example.com"));
   assert.ok(!hashKey("someone@example.com").includes("someone"));
   assert.equal(hashKey("x").length, 64);
+});
+
+test("canonicalEmail folds Gmail dot and plus variants together", () => {
+  assert.equal(canonicalEmail("J.a.ne+x@GoogleMail.com"), "jane@gmail.com");
+  assert.equal(canonicalEmail("jane.doe+x@example.com"), "jane.doe@example.com");
 });
