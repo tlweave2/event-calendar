@@ -24,6 +24,16 @@ export default async function ConfirmSignupPage({
   }
 
   const { email, orgName } = JSON.parse(record.identifier) as { email: string; orgName: string };
+  if (await prisma.user.findFirst({ where: { email }, select: { id: true } })) {
+    return (
+      <AuthShell title="You already have an account" subtitle={email}>
+        <a href="/admin/login" className="font-medium text-gray-900 underline">
+          Sign in
+        </a>
+      </AuthShell>
+    );
+  }
+
   return (
     <AuthShell title="Choose a password" subtitle={`${orgName}, signing in as ${email}`}>
       <ConfirmForm token={token} />

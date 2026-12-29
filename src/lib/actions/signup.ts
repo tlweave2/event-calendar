@@ -115,6 +115,10 @@ export async function confirmSignup(input: {
     orgName: string;
     timezone?: string;
   };
+  // One calendar per email: a second one would make password sign-in ambiguous.
+  if (await prisma.user.findFirst({ where: { email }, select: { id: true } })) {
+    return { success: false, error: "You already have an account. Please sign in instead." };
+  }
   const tenant = await createCalendar({ orgName, email, timezone, hashedPassword });
   return { success: true, slug: tenant.slug, email };
 }

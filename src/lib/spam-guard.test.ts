@@ -49,3 +49,36 @@ test("canonicalEmail folds Gmail dot and plus variants together", () => {
   assert.equal(canonicalEmail("J.a.ne+x@GoogleMail.com"), "jane@gmail.com");
   assert.equal(canonicalEmail("jane.doe+x@example.com"), "jane.doe@example.com");
 });
+
+test("requests arriving together can't exceed a rate limit", async () => {
+  const { consumeRateLimits } = await import("./spam-guard");
+  const { prisma } = await import("./prisma");
+  type Row = { id: string; kind: string; key: string };
+  let rows: Row[] = [];
+  const tick = () => new Promise((resolve) => setImmediate(resolve));
+  Object.defineProperty(prisma, "rateLimitHit", {
+    configurable: true,
+    value: {
+      createMany: async ({ data }: { data: Row[] }) => { await tick(); rows.push(...data); },
+      count: async ({ where }: { where: Row }) => {
+        await tick();
+        return rows.filter((r) => r.kind === where.kind && r.key === where.key).length;
+      },
+      deleteMany: async ({ where }: { where: { id?: { in: string[] } } }) => {
+        rows = rows.filter((r) => !where.id?.in.includes(r.id));
+      },
+    },
+  });
+  const rule = { kind: "t", limit: 3, windowMs: 60_000 };
+  const burst = await Promise.all(
+    Array.from({ length: 10 }, () => consumeRateLimits([{ rule, value: "a" }])),
+  );
+  assert.ok(burst.filter(Boolean).length <= 3);
+  assert.equal(rows.length, burst.filter(Boolean).length);
+
+  rows = [];
+  for (let i = 0; i < 4; i++) {
+    assert.equal(await consumeRateLimits([{ rule, value: "a" }]), i < 3);
+  }
+  assert.equal(rows.length, 3);
+});
