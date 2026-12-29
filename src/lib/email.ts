@@ -10,12 +10,6 @@ function esc(value: string): string {
   return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-type SubmissionConfirmationProps = {
-  to: string;
-  eventId: string;
-  tenantName: string;
-};
-
 type ModerationNoticeProps = {
   to: string;
   submitterName: string;
@@ -44,24 +38,6 @@ type AdminNotificationProps = {
   tenantName: string;
   adminUrl: string;
 };
-
-// Goes to whatever address was typed into a public form, so it carries none of
-// the other text from that form.
-function submissionConfirmationHtml({
-  eventId,
-  tenantName,
-}: Omit<SubmissionConfirmationProps, "to">) {
-  return `
-    <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#111">
-      <h2 style="font-size:18px;margin-bottom:4px">Event Received</h2>
-      <p>Your event has been submitted to <strong>${esc(tenantName)}</strong>.</p>
-      <p style="font-size:14px;color:#555">Reference: <span style="font-family:monospace">${eventId.slice(0, 8).toUpperCase()}</span></p>
-      <p style="font-size:14px;color:#555">If you didn't submit an event, you can ignore this email.</p>
-      <hr style="border:none;border-top:1px solid #eee;margin:24px 0"/>
-      <p style="font-size:12px;color:#999">Sent by ${esc(tenantName)} via Event Calendar</p>
-    </div>
-  `;
-}
 
 function moderationNoticeHtml({
   submitterName,
@@ -142,22 +118,6 @@ function adminNotificationHtml({
       <p style="font-size:12px;color:#999">Sent by ${esc(tenantName)} via Event Calendar</p>
     </div>
   `;
-}
-
-export async function sendSubmissionConfirmation(
-  props: SubmissionConfirmationProps
-) {
-  if (!resend) {
-    console.log("[email] RESEND_API_KEY not set - skipping submission confirmation");
-    return;
-  }
-
-  await resend.emails.send({
-    from: FROM,
-    to: props.to,
-    subject: `Event received by ${props.tenantName}`,
-    html: submissionConfirmationHtml(props),
-  });
 }
 
 export async function sendModerationNotice(props: ModerationNoticeProps) {
