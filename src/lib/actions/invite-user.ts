@@ -9,6 +9,7 @@ import { z } from "zod";
 import { checkAdminUserLimit } from "@/lib/plan-limits";
 import { Role } from "@generated/prisma/enums";
 import { isDemoTenant } from "@/lib/demo-guard";
+import { canInvite } from "@/lib/invite-rules";
 
 const inviteSchema = z.object({
   email: z.string().email(),
@@ -44,6 +45,21 @@ export async function inviteUser(
   if (!tenant) return;
   if (isDemoTenant(tenant.id, tenant.slug)) {
     redirect("/admin/settings?invite_error=Invites+are+disabled+in+demo+mode.");
+  }
+
+  // Read roles from the database: the one in the session can be out of date.
+  const [inviter, existing] = await Promise.all([
+    prisma.user.findFirst({
+      where: { id: session.user.id, tenantId: tenant.id },
+      select: { role: true },
+    }),
+    prisma.user.findFirst({
+      where: { tenantId: tenant.id, email: parsed.data.email.toLowerCase() },
+      select: { role: true },
+    }),
+  ]);
+  if (!canInvite(inviter?.role, parsed.data.role, existing?.role)) {
+    redirect("/admin/settings?invite_error=Your+role+does+not+allow+that+invite.");
   }
 
   const userLimit = await checkAdminUserLimit(tenant.id);

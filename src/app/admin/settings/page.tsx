@@ -41,6 +41,7 @@ export default async function SettingsPage({
     console.error("[settings] webhook config query failed:", err);
   }
 
+  const myRole = users.find((user) => user.id === session.user.id)?.role;
   const inviteSuccess = sp.invited === "1";
   const inviteError = typeof sp.invite_error === "string" ? sp.invite_error : null;
 
@@ -63,7 +64,13 @@ export default async function SettingsPage({
       )}
 
       <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-        <InviteForm />
+        {myRole === "OWNER" || myRole === "ADMIN" ? (
+          <InviteForm canInviteOwner={myRole === "OWNER"} />
+        ) : (
+          <p className="rounded-lg border bg-white p-5 text-sm text-gray-500">
+            Only owners and admins can invite team members.
+          </p>
+        )}
         <div className="rounded-lg border bg-white p-5">
           <h2 className="font-semibold text-gray-900">Current users</h2>
           <div className="mt-4 space-y-3 text-sm">

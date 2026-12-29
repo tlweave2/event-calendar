@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { inviteUser } from "@/lib/actions/invite-user";
 
-export default function InviteForm() {
+export default function InviteForm({ canInviteOwner }: { canInviteOwner: boolean }) {
   return (
     <Card>
       <CardContent className="space-y-4 pt-6">
@@ -29,7 +29,7 @@ export default function InviteForm() {
             >
               <option value="ADMIN">Admin</option>
               <option value="EDITOR">Editor</option>
-              <option value="OWNER">Owner</option>
+              {canInviteOwner && <option value="OWNER">Owner</option>}
             </select>
           </div>
 
