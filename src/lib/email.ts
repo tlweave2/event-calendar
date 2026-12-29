@@ -33,8 +33,6 @@ type PasswordResetEmailProps = {
 
 type AdminNotificationProps = {
   to: string;
-  eventTitle: string;
-  submitterName: string;
   tenantName: string;
   adminUrl: string;
 };
@@ -94,25 +92,14 @@ function passwordResetHtml({ resetUrl }: Omit<PasswordResetEmailProps, "to">) {
 }
 
 function adminNotificationHtml({
-  eventTitle,
-  submitterName,
   tenantName,
   adminUrl,
 }: Omit<AdminNotificationProps, "to">) {
   return `
     <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#111">
-      <h2 style="font-size:18px;margin-bottom:4px">New Event Submission</h2>
-      <p style="color:#555">A new event has been submitted to <strong>${esc(tenantName)}</strong> and needs your review.</p>
-      <table style="border-collapse:collapse;width:100%;margin:20px 0;font-size:14px">
-        <tr>
-          <td style="padding:8px 12px;background:#f5f5f5;font-weight:600;width:140px">Event</td>
-          <td style="padding:8px 12px;background:#f5f5f5">${esc(eventTitle)}</td>
-        </tr>
-        <tr>
-          <td style="padding:8px 12px;font-weight:600">Submitted by</td>
-          <td style="padding:8px 12px">${esc(submitterName)}</td>
-        </tr>
-      </table>
+      <h2 style="font-size:18px;margin-bottom:4px">Events waiting for review</h2>
+      <p style="color:#555">New events have been submitted to <strong>${esc(tenantName)}</strong>.</p>
+      <p style="font-size:14px;color:#555">You'll get at most one of these a day, so check your dashboard for anything newer.</p>
       <p><a href="${adminUrl}" style="background:#1a1a18;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-size:14px">Review in dashboard -&gt;</a></p>
       <hr style="border:none;border-top:1px solid #eee;margin:24px 0"/>
       <p style="font-size:12px;color:#999">Sent by ${esc(tenantName)} via Event Calendar</p>
@@ -204,7 +191,7 @@ export async function sendAdminNotification(props: AdminNotificationProps) {
   await resend.emails.send({
     from: FROM,
     to: props.to,
-    subject: `New event submission: ${props.eventTitle}`,
+    subject: `Events waiting for review on ${props.tenantName}`,
     html: adminNotificationHtml(props),
   });
 }
