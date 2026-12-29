@@ -88,8 +88,6 @@ export const LIMITS = {
   signupPerEmail: { kind: "signup:email", limit: 2, windowMs: 24 * 60 * 60 * 1000 },
   resetPerIp: { kind: "reset:ip", limit: 5, windowMs: 60 * 60 * 1000 },
   resetPerEmail: { kind: "reset:email", limit: 5, windowMs: 24 * 60 * 60 * 1000 },
-  // Emails to an address nobody has proven they own, across all calendars.
-  confirmPerEmail: { kind: "confirm:email", limit: 3, windowMs: 24 * 60 * 60 * 1000 },
   noticePerEmail: { kind: "notice:email", limit: 10, windowMs: 24 * 60 * 60 * 1000 },
   inviteePerEmail: { kind: "invite:email", limit: 3, windowMs: 24 * 60 * 60 * 1000 },
   invitesPerTenant: { kind: "invite:tenant", limit: 20, windowMs: 24 * 60 * 60 * 1000 },

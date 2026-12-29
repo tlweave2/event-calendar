@@ -4,8 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { sendAdminNotification, sendSubmissionConfirmation } from "@/lib/email";
-import { mayEmail } from "@/lib/email-guard";
+import { sendAdminNotification } from "@/lib/email";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { checkEventLimit } from "@/lib/plan-limits";
 import { createEventSeries } from "./create-event-series";
@@ -161,16 +160,6 @@ export async function submitEvent(input: SubmitEventInput): Promise<SubmitResult
       select: { id: true },
     });
 
-    if (await mayEmail(tenant, data.submitterEmail, LIMITS.confirmPerEmail)) {
-      sendSubmissionConfirmation({
-        to: data.submitterEmail,
-        eventId: firstEvent?.id ?? seriesResult.seriesId,
-        tenantName: tenant.name,
-      }).catch((err) =>
-        console.error("[email] submission confirmation failed:", err)
-      );
-    }
-
     if (!isAdmin && !tenant.isDemoSandbox) {
       const admins = await prisma.user.findMany({
         where: { tenantId: tenant.id },
@@ -231,17 +220,6 @@ export async function submitEvent(input: SubmitEventInput): Promise<SubmitResult
       status,
     },
   });
-
-  // Fire confirmation email - non-blocking
-  if (await mayEmail(tenant, data.submitterEmail, LIMITS.confirmPerEmail)) {
-    sendSubmissionConfirmation({
-      to: data.submitterEmail,
-      eventId: event.id,
-      tenantName: tenant.name,
-    }).catch((err) =>
-      console.error("[email] submission confirmation failed:", err)
-    );
-  }
 
   if (!isAdmin && !tenant.isDemoSandbox) {
     const admins = await prisma.user.findMany({
