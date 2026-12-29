@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { sendAdminNotification } from "@/lib/email";
+import { notifyNewEvent } from "@/lib/new-event-notice";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { checkEventLimit } from "@/lib/plan-limits";
 import { createEventSeries } from "./create-event-series";
@@ -160,26 +160,7 @@ export async function submitEvent(input: SubmitEventInput): Promise<SubmitResult
       select: { id: true },
     });
 
-    if (!isAdmin && !tenant.isDemoSandbox) {
-      const admins = await prisma.user.findMany({
-        where: { tenantId: tenant.id },
-        select: { email: true },
-      });
-
-      const adminUrl = `${process.env.NEXTAUTH_URL ?? "https://www.useventful.com"}/admin`;
-
-      admins.forEach(({ email }) => {
-        sendAdminNotification({
-          to: email,
-          eventTitle: `${data.title} (recurring ${data.recurrence})`,
-          submitterName: data.submitterName,
-          tenantName: tenant.name,
-          adminUrl,
-        }).catch((err) =>
-          console.error("[email] admin notification failed:", err)
-        );
-      });
-    }
+    if (!isAdmin) await notifyNewEvent(tenant);
 
     // Fire webhook for event.created (series) — non-blocking
     if (firstEvent?.id) {
@@ -221,26 +202,7 @@ export async function submitEvent(input: SubmitEventInput): Promise<SubmitResult
     },
   });
 
-  if (!isAdmin && !tenant.isDemoSandbox) {
-    const admins = await prisma.user.findMany({
-      where: { tenantId: tenant.id },
-      select: { email: true },
-    });
-
-    const adminUrl = `${process.env.NEXTAUTH_URL ?? "https://www.useventful.com"}/admin`;
-
-    admins.forEach(({ email }) => {
-      sendAdminNotification({
-        to: email,
-        eventTitle: data.title,
-        submitterName: data.submitterName,
-        tenantName: tenant.name,
-        adminUrl,
-      }).catch((err) =>
-        console.error("[email] admin notification failed:", err)
-      );
-    });
-  }
+  if (!isAdmin) await notifyNewEvent(tenant);
 
   // Fire webhook for event.created — non-blocking
   deliverWebhook(tenant.id, {
